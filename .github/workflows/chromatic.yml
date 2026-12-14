@@ -1,9 +1,10 @@
 name: Chromatic (Storybook)
 
 # Builds Storybook with a read-only token, so it is safe to run on pull
-# requests from forks. The build is handed to `chromatic-publish.yml` as an
-# artifact, and that workflow — which runs from `main` with the project token —
-# uploads it to Chromatic.
+# requests from forks, then uploads it to Chromatic: for this repository's own
+# commits from the `publish` job below, the only one that holds the project
+# token; for a fork's pull request or a branch Dependabot pushed, whose runs get
+# no project token, from `chromatic-publish.yml`, which runs from `main`.
 
 on:
     push:
@@ -60,10 +61,88 @@ jobs:
             - name: Install dependencies
               run: npm ci
             - name: Build Storybook
-              run: npm run build-storybook -- --output-dir storybook-static
+              # --stats-json writes preview-stats.json, the module graph
+              # TurboSnap traces changed files through to the stories they
+              # affect.
+              run: npm run build-storybook -- --output-dir storybook-static --stats-json
             - name: Upload Storybook
+              # For the `publish` job below, or, for a fork's pull request or
+              # Dependabot's branch, under the name `chromatic-publish.yml`
+              # downloads.
               uses: actions/upload-artifact@v7
               with:
-                  name: chromatic-build
+                  name: ${{ github.event_name == 'push' && github.actor != 'dependabot[bot]' && 'storybook' || 'chromatic-build' }}
                   path: storybook-static/
                   retention-days: 1
+
+    publish:
+        # This repository's own commits upload here, in the run that built
+        # them, so the upload is a check on the commit and its pull request
+        # like any other, and a change to it runs on its own branch before it
+        # merges. A fork's pull request gets no secrets in its run, and a
+        # branch Dependabot pushed gets only Dependabot secrets;
+        # `chromatic-publish.yml` uploads those instead.
+        name: Publish to Chromatic (Storybook)
+        needs: chromatic
+        if: github.repository == 'dandi/usage-page' && github.event_name == 'push' && github.actor != 'dependabot[bot]'
+        runs-on: ubuntu-24.04
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  # The whole history: Chromatic picks the baselines from it,
+                  # and TurboSnap lists what changed since them.
+                  fetch-depth: 0
+                  # Leaves the job's token out of the checkout's .git/config.
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: lts/*
+                  cache: npm
+            # The `chromatic` devDependency, at the version the lockfile pins,
+            # with no package's install script run in the job that holds the
+            # token.
+            - name: Install the Chromatic CLI
+              run: npm ci --ignore-scripts
+            - name: Download the build
+              uses: actions/download-artifact@v8
+              with:
+                  name: storybook
+                  path: ${{ runner.temp }}/storybook-static
+            - name: Publish to Chromatic
+              env:
+                  CHROMATIC_PROJECT_TOKEN: ${{ secrets.CHROMATIC_STORYBOOK_PROJECT_TOKEN }}
+                  # A push to the default branch becomes the new baseline on
+                  # its own: its changes were reviewed on their pull request.
+                  AUTO_ACCEPT: ${{ github.ref_name == github.event.repository.default_branch }}
+              run: |
+                  args=(
+                      --storybook-build-dir "$RUNNER_TEMP/storybook-static"
+                      --exit-zero-on-changes
+                  )
+                  if [[ "$AUTO_ACCEPT" == true ]]; then
+                      args+=(--auto-accept-changes)
+                  fi
+                  # TurboSnap: a story is snapshotted again only when a file it
+                  # imports changed since the baseline, and the rest keep their
+                  # baselines. It traces the changed files through
+                  # preview-stats.json, which needs them on disk, as they are in
+                  # this checkout. The externals are the files stories read
+                  # without importing them: the assets staticDirs serves, the
+                  # HTML they import raw, and the configs the Storybook build
+                  # loads.
+                  turbosnap=(
+                      --only-changed
+                      --storybook-config-dir configs/storybook
+                      --externals "src/assets/**"
+                      --externals "**/*.html"
+                      --externals "configs/*.{ts,js,mjs}"
+                  )
+                  code=0
+                  ./node_modules/.bin/chromatic "${args[@]}" "${turbosnap[@]}" || code=$?
+                  # 254 and 255 are the CLI rejecting the TurboSnap setup or
+                  # failing unexpectedly; any other failure (a broken story, the
+                  # quota) would repeat in full at twice the cost.
+                  if (( code != 254 && code != 255 )); then exit "$code"; fi
+                  echo "::warning::The TurboSnap upload failed (exit $code); uploading again with every story."
+                  ./node_modules/.bin/chromatic "${args[@]}"
