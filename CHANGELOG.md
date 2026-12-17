@@ -38,6 +38,7 @@
 
 #### 🏠 Internal
 
+- Auto-accepted Chromatic builds only from the default branch itself, not a tag of the same name, and named a missing Chromatic project token plainly instead of failing with the CLI's invalid-options error. ([#310](https://github.com/dandi/usage-page/pull/310))
 - Uploaded this repository's own Chromatic builds from the run that built them, so a failed upload shows on its pull request, and left `chromatic-publish.yml` only a fork's or Dependabot's. ([#309](https://github.com/dandi/usage-page/pull/309))
 - Stopped `chromatic-publish.yml` from checking out the commit it uploads, which may come from a fork while the Chromatic tokens are in reach, and pinned the Chromatic builds' runner image so that an image bump does not shift snapshot pixels. ([#308](https://github.com/dandi/usage-page/pull/308))
 - Served the Source Sans 3 font with the page instead of from Google Fonts, so loading the page no longer sends visitors' addresses to Google. ([#306](https://github.com/dandi/usage-page/pull/306))
