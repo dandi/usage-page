@@ -35,7 +35,7 @@
   },
   "homepage": "https://github.com/dandi/access-page#readme",
   "devDependencies": {
-    "@chromatic-com/playwright": "^0.13.4",
+    "@chromatic-com/playwright": "^1.1.2",
     "@playwright/test": "^1.63.0",
     "@storybook/html-vite": "^10.5.3",
     "@types/js-yaml": "^4.0.9",
@@ -54,7 +54,7 @@
     "prettier": "^3.9.6",
     "storybook": "^10.6.3",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5",
+    "vite": "^8.4.4",
     "vitest": "^5.0.2"
   },
   "dependencies": {
