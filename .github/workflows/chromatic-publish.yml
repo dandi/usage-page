@@ -47,8 +47,7 @@ jobs:
             statuses: write
         env:
             # The pull request lists the status under the same name as the
-            # `publish` jobs' check of this repository's own commits, so one
-            # required check covers both.
+            # `publish` jobs' check of this repository's own commits.
             STATUS_CONTEXT: Publish to ${{ github.event.workflow_run.name }}
             STATUS_SHA: ${{ github.event.workflow_run.head_sha }}
             STATUS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
