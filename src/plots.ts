@@ -102,6 +102,7 @@ function applyTheme(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
     layout.font = Object.assign({ color: theme.text }, layout.font || {});
 
     const axisDefaults = {
+        showgrid:      SHOW_GRID_LINES,
         gridcolor:     theme.border,
         linecolor:     theme.border,
         zerolinecolor: theme.border,
@@ -486,6 +487,10 @@ let DANDISET_TITLES: Record<string, string> = {};
 let DANDISET_ASSET_COUNTS: Record<string, number> = {};
 let DANDISET_TOTAL_SIZES: Record<string, number> = {};
 let USE_LOG_SCALE = false;
+// Defaults on: the grid is how a bar's height is read off the axis, so it is
+// there until a reader turns it off for an uncluttered plot.  Applies to the
+// two plots drawn on axes, over-time and per-Dandiset; the maps have no grid.
+let SHOW_GRID_LINES = true;
 let USE_CUMULATIVE = false;
 let USE_OT_LINE_PLOT = false;
 let USE_HIST_LINE_PLOT = false;
@@ -577,6 +582,13 @@ function syncFromUrl() {
     if (logScaleCheckbox) {
         USE_LOG_SCALE = params.get("log") === "true";
         logScaleCheckbox.checked = USE_LOG_SCALE;
+    }
+
+    // Grid lines
+    const gridLinesCheckbox = document.getElementById("grid_lines") as HTMLInputElement | null;
+    if (gridLinesCheckbox) {
+        SHOW_GRID_LINES = params.get("grid") !== "false";
+        gridLinesCheckbox.checked = SHOW_GRID_LINES;
     }
 
     // Cumulative
@@ -757,6 +769,24 @@ window.addEventListener("load", () => {
             load_histogram(selected_dandiset);
             load_cloud_histograms(selected_dandiset);
             load_geographic_heatmap(selected_dandiset);
+        });
+    }
+
+    // Add event listener for the grid lines checkbox
+    const gridLinesCheckbox = document.getElementById("grid_lines");
+    if (gridLinesCheckbox) {
+        gridLinesCheckbox.addEventListener("change", () => {
+            SHOW_GRID_LINES = (gridLinesCheckbox as HTMLInputElement).checked;
+
+            const params = new URLSearchParams(window.location.search);
+            setUrlParam(params, "grid", String(SHOW_GRID_LINES), "true");
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
+
+            // Only the two plots drawn on axes have a grid to show or hide.
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            load_over_time_plot(selected_dandiset);
+            load_histogram(selected_dandiset);
         });
     }
 
