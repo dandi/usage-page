@@ -568,8 +568,6 @@ describe("usage over time", () => {
         expect(last_plot("over_time_plot").layout.yaxis.title.text).toBe("Data transferred");
     });
 
-    // The grid is drawn by default, and the checkbox that hides it takes both
-    // plots drawn on axes with it; the maps have no grid to hide.
     it("hides the grid of both plots drawn on axes when asked to", async () => {
         await load_page();
         expect(last_plot("over_time_plot").layout.xaxis.showgrid).toBe(true);

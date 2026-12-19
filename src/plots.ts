@@ -487,9 +487,8 @@ let DANDISET_TITLES: Record<string, string> = {};
 let DANDISET_ASSET_COUNTS: Record<string, number> = {};
 let DANDISET_TOTAL_SIZES: Record<string, number> = {};
 let USE_LOG_SCALE = false;
-// Defaults on: the grid is how a bar's height is read off the axis, so it is
-// there until a reader turns it off for an uncluttered plot.  Applies to the
-// two plots drawn on axes, over-time and per-Dandiset; the maps have no grid.
+// Defaults on: the grid is how a bar's height is read off the axis.  Only the
+// two plots drawn on axes have one; the maps are untouched.
 let SHOW_GRID_LINES = true;
 let USE_CUMULATIVE = false;
 let USE_OT_LINE_PLOT = false;
@@ -783,7 +782,6 @@ window.addEventListener("load", () => {
             const query = params.toString();
             window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            // Only the two plots drawn on axes have a grid to show or hide.
             const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
             load_over_time_plot(selected_dandiset);
             load_histogram(selected_dandiset);
