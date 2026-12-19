@@ -576,10 +576,10 @@ describe("usage over time", () => {
         await settle();
         expect(last_plot("over_time_plot").layout.title).toBeUndefined();
         expect(last_plot("histogram_plot").layout.title).toBeUndefined();
-        // The room the title had, given back rather than left blank
+        // The title's room, given back
         expect(last_plot("over_time_plot").layout.margin.t).toBe(24);
         expect(last_plot("histogram_plot").layout.margin.t).toBe(24);
-        // The map is not redrawn for a setting that does not reach it
+        // The map is left alone
         expect(plot_calls("geography_heatmap")).toHaveLength(maps_drawn);
         expect(url_params().get("titles")).toBe("false");
 

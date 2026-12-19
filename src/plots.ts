@@ -91,8 +91,7 @@ function getTheme() {
     return IS_DARK_MODE ? DARK_THEME : LIGHT_THEME;
 }
 
-// What a plot is left above its axes once its title is hidden: enough that the
-// topmost tick label is not clipped, against Plotly's default 100px.
+// Plotly's default 100px top margin is room for a title; this is enough without one.
 const TITLELESS_TOP_MARGIN_PX = 24;
 
 /**
@@ -115,11 +114,9 @@ function applyTheme(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
     if (layout.xaxis) Object.assign(layout.xaxis, { ...axisDefaults, ...layout.xaxis });
     if (layout.yaxis) Object.assign(layout.yaxis, { ...axisDefaults, ...layout.yaxis });
 
-    // Only the plots drawn against axes, which is what the control says it
-    // applies to; the maps reach here without either and keep their titles.
+    // Having axes is what tells the two plots from the maps, which keep their titles.
     if (!SHOW_PLOT_TITLES && (layout.xaxis || layout.yaxis)) {
         delete layout.title;
-        // Plotly's default top margin is the room a title would have taken.
         layout.margin = { t: TITLELESS_TOP_MARGIN_PX, ...layout.margin };
     }
     return layout;
@@ -503,8 +500,7 @@ let USE_OT_LINE_PLOT = false;
 let USE_HIST_LINE_PLOT = false;
 let USE_BINARY = false;
 let USE_STACKED = true;
-// Defaults on: the titles name the unit each plot is drawn in, which the axes
-// alone do not say.
+// Defaults on: the title names the unit the plot is drawn in.
 let SHOW_PLOT_TITLES = true;
 let GEO_VIEW = "regions";  // "regions" | "points" | "table" | "aws" | "gcp"
 // How finely the region map divides the world.  Countries is the default
@@ -793,8 +789,7 @@ window.addEventListener("load", () => {
             const query = params.toString();
             window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            // Only the plots with titles to hide; the maps and the cloud
-            // region tables are untouched by this setting.
+            // Only the two plots with titles to hide.
             const dandiset_selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
             const selected_dandiset = dandiset_selector?.value ?? "";
             load_over_time_plot(selected_dandiset);
