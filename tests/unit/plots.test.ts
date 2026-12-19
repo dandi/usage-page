@@ -240,10 +240,11 @@ describe("URL state", () => {
             url:
                 "/?log=true&cumulative=true&ot_plot_type=line&hist_plot_type=line&stacked=false&prefix=binary" +
                 "&map=table&over_time=table&aggregation=monthly&group_by=dandisets&ot_metric=views&top_n=3" +
-                "&histogram=table&hist_metric=views&ignore_testing=false&resolution=subdivisions",
+                "&histogram=table&hist_metric=views&ignore_testing=false&resolution=subdivisions&grid=false",
         });
 
         expect(by_id<HTMLInputElement>("log_scale").checked).toBe(true);
+        expect(by_id<HTMLInputElement>("grid_lines").checked).toBe(false);
         expect(by_id<HTMLInputElement>("cumulative").checked).toBe(true);
         expect(by_id<HTMLSelectElement>("ot_plot_type").value).toBe("line");
         expect(by_id<HTMLSelectElement>("hist_plot_type").value).toBe("line");
@@ -271,6 +272,8 @@ describe("URL state", () => {
 
         // The plots were still drawn from that state, ready for a switch back
         const over_time = last_plot("over_time_plot");
+        expect(over_time.layout.xaxis.showgrid).toBe(false);
+        expect(over_time.layout.yaxis.showgrid).toBe(false);
         expect(over_time.layout.yaxis.type).toBe("log");
         expect(over_time.layout.title.text).toBe("Total views to date");
         expect(over_time.layout.yaxis.title.text).toBe("Streaming views (log scale)");
@@ -344,6 +347,7 @@ describe("URL state", () => {
     // being dropped has to leave a bare path rather than a trailing "?".
     it.each([
         ["the log scale", "/?log=true", () => check("log_scale", false)],
+        ["the grid lines", "/?grid=false", () => check("grid_lines", true)],
         ["the cumulative totals", "/?cumulative=true", () => check("cumulative", false)],
         ["the bar layout", "/?stacked=false", () => change("ot_stacked", "stacked")],
         ["the histogram plot type", "/?hist_plot_type=line", () => change("hist_plot_type", "bar")],
@@ -562,6 +566,26 @@ describe("usage over time", () => {
         check("log_scale", false);
         await settle();
         expect(last_plot("over_time_plot").layout.yaxis.title.text).toBe("Data transferred");
+    });
+
+    it("hides the grid of both plots drawn on axes when asked to", async () => {
+        await load_page();
+        expect(last_plot("over_time_plot").layout.xaxis.showgrid).toBe(true);
+        expect(last_plot("over_time_plot").layout.yaxis.showgrid).toBe(true);
+        expect(last_plot("histogram_plot").layout.yaxis.showgrid).toBe(true);
+
+        check("grid_lines", false);
+        await settle();
+        expect(last_plot("over_time_plot").layout.xaxis.showgrid).toBe(false);
+        expect(last_plot("over_time_plot").layout.yaxis.showgrid).toBe(false);
+        expect(last_plot("histogram_plot").layout.xaxis.showgrid).toBe(false);
+        expect(last_plot("histogram_plot").layout.yaxis.showgrid).toBe(false);
+        expect(url_params().get("grid")).toBe("false");
+
+        check("grid_lines", true);
+        await settle();
+        expect(last_plot("over_time_plot").layout.yaxis.showgrid).toBe(true);
+        expect(url_params().has("grid")).toBe(false);
     });
 
     it("plots the chosen metric and leads the hover text with it", async () => {
@@ -1291,6 +1315,7 @@ describe("a page missing its elements", () => {
 
         by_id("theme_toggle_btn").click();
         check("log_scale", true);
+        check("grid_lines", false);
         check("cumulative", true);
         change("ot_plot_type", "line");
         change("ot_stacked", "overlay");
@@ -1309,6 +1334,7 @@ describe("a page missing its elements", () => {
         expect(document.documentElement.getAttribute("data-theme")).toBe("light");
         expect(Object.fromEntries(url_params())).toEqual({
             log: "true",
+            grid: "false",
             cumulative: "true",
             ot_plot_type: "line",
             stacked: "false",
