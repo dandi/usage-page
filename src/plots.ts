@@ -487,8 +487,6 @@ let DANDISET_TITLES: Record<string, string> = {};
 let DANDISET_ASSET_COUNTS: Record<string, number> = {};
 let DANDISET_TOTAL_SIZES: Record<string, number> = {};
 let USE_LOG_SCALE = false;
-// Defaults on: the grid is how a bar's height is read off the axis.  Only the
-// two plots drawn on axes have one; the maps are untouched.
 let SHOW_GRID_LINES = true;
 let USE_CUMULATIVE = false;
 let USE_OT_LINE_PLOT = false;
