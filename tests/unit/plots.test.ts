@@ -240,10 +240,11 @@ describe("URL state", () => {
             url:
                 "/?log=true&cumulative=true&ot_plot_type=line&hist_plot_type=line&stacked=false&prefix=binary" +
                 "&map=table&over_time=table&aggregation=monthly&group_by=dandisets&ot_metric=views&top_n=3" +
-                "&histogram=table&hist_metric=views&ignore_testing=false&resolution=subdivisions",
+                "&histogram=table&hist_metric=views&ignore_testing=false&resolution=subdivisions&titles=false",
         });
 
         expect(by_id<HTMLInputElement>("log_scale").checked).toBe(true);
+        expect(by_id<HTMLInputElement>("plot_titles").checked).toBe(false);
         expect(by_id<HTMLInputElement>("cumulative").checked).toBe(true);
         expect(by_id<HTMLSelectElement>("ot_plot_type").value).toBe("line");
         expect(by_id<HTMLSelectElement>("hist_plot_type").value).toBe("line");
@@ -272,7 +273,7 @@ describe("URL state", () => {
         // The plots were still drawn from that state, ready for a switch back
         const over_time = last_plot("over_time_plot");
         expect(over_time.layout.yaxis.type).toBe("log");
-        expect(over_time.layout.title.text).toBe("Total views to date");
+        expect(over_time.layout.title).toBeUndefined();
         expect(over_time.layout.yaxis.title.text).toBe("Streaming views (log scale)");
         expect(over_time.data.map((trace: any) => trace.name)).toEqual([
             "DANDI:000001",
@@ -283,7 +284,7 @@ describe("URL state", () => {
         expect(over_time.data[0]).toMatchObject({ type: "scatter", mode: "lines", fill: "tozeroy" });
         const histogram = last_plot("histogram_plot");
         expect(histogram.data[0].type).toBe("scatter");
-        expect(histogram.layout.title.text).toBe("Views per Dandiset");
+        expect(histogram.layout.title).toBeUndefined();
         expect(plot_calls("geography_heatmap")).toHaveLength(0);
         expect(totals()[0]).toEqual(["Transferred", "13.64 TiB"]);
     });
@@ -344,6 +345,7 @@ describe("URL state", () => {
     // being dropped has to leave a bare path rather than a trailing "?".
     it.each([
         ["the log scale", "/?log=true", () => check("log_scale", false)],
+        ["the plot titles", "/?titles=false", () => check("plot_titles", true)],
         ["the cumulative totals", "/?cumulative=true", () => check("cumulative", false)],
         ["the bar layout", "/?stacked=false", () => change("ot_stacked", "stacked")],
         ["the histogram plot type", "/?hist_plot_type=line", () => change("hist_plot_type", "bar")],
@@ -562,6 +564,39 @@ describe("usage over time", () => {
         check("log_scale", false);
         await settle();
         expect(last_plot("over_time_plot").layout.yaxis.title.text).toBe("Data transferred");
+    });
+
+    it("hides the titles of the plots drawn against axes, leaving the map its own", async () => {
+        await load_page();
+        expect(last_plot("over_time_plot").layout.title.text).toBe("MB per day");
+        expect(last_plot("histogram_plot").layout.title.text).toBe("Views per Asset per Dandiset");
+        const maps_drawn = plot_calls("geography_heatmap").length;
+
+        check("plot_titles", false);
+        await settle();
+        expect(last_plot("over_time_plot").layout.title).toBeUndefined();
+        expect(last_plot("histogram_plot").layout.title).toBeUndefined();
+        // The room the title had, given back rather than left blank
+        expect(last_plot("over_time_plot").layout.margin.t).toBe(24);
+        expect(last_plot("histogram_plot").layout.margin.t).toBe(24);
+        // The map is not redrawn for a setting that does not reach it
+        expect(plot_calls("geography_heatmap")).toHaveLength(maps_drawn);
+        expect(url_params().get("titles")).toBe("false");
+
+        check("plot_titles", true);
+        await settle();
+        expect(last_plot("over_time_plot").layout.title.text).toBe("MB per day");
+        expect(last_plot("histogram_plot").layout.title.text).toBe("Views per Asset per Dandiset");
+        expect(last_plot("over_time_plot").layout.margin).toBeUndefined();
+        expect(url_params().has("titles")).toBe(false);
+    });
+
+    it("opens with the titles already hidden when the URL says so", async () => {
+        await load_page({ url: "/?titles=false" });
+        expect(by_id<HTMLInputElement>("plot_titles").checked).toBe(false);
+        expect(last_plot("over_time_plot").layout.title).toBeUndefined();
+        expect(last_plot("histogram_plot").layout.title).toBeUndefined();
+        expect(last_plot("geography_heatmap").layout.title.text).toBe("Usage by region");
     });
 
     it("plots the chosen metric and leads the hover text with it", async () => {
@@ -1291,6 +1326,7 @@ describe("a page missing its elements", () => {
 
         by_id("theme_toggle_btn").click();
         check("log_scale", true);
+        check("plot_titles", false);
         check("cumulative", true);
         change("ot_plot_type", "line");
         change("ot_stacked", "overlay");
@@ -1309,6 +1345,7 @@ describe("a page missing its elements", () => {
         expect(document.documentElement.getAttribute("data-theme")).toBe("light");
         expect(Object.fromEntries(url_params())).toEqual({
             log: "true",
+            titles: "false",
             cumulative: "true",
             ot_plot_type: "line",
             stacked: "false",

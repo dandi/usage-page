@@ -91,6 +91,10 @@ function getTheme() {
     return IS_DARK_MODE ? DARK_THEME : LIGHT_THEME;
 }
 
+// What a plot is left above its axes once its title is hidden: enough that the
+// topmost tick label is not clipped, against Plotly's default 100px.
+const TITLELESS_TOP_MARGIN_PX = 24;
+
 /**
  * Mutates `layout` in-place to apply the current theme colours and returns it.
  * Axis overrides are merged so callers can still add axis-specific options.
@@ -110,6 +114,14 @@ function applyTheme(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
     };
     if (layout.xaxis) Object.assign(layout.xaxis, { ...axisDefaults, ...layout.xaxis });
     if (layout.yaxis) Object.assign(layout.yaxis, { ...axisDefaults, ...layout.yaxis });
+
+    // Only the plots drawn against axes, which is what the control says it
+    // applies to; the maps reach here without either and keep their titles.
+    if (!SHOW_PLOT_TITLES && (layout.xaxis || layout.yaxis)) {
+        delete layout.title;
+        // Plotly's default top margin is the room a title would have taken.
+        layout.margin = { t: TITLELESS_TOP_MARGIN_PX, ...layout.margin };
+    }
     return layout;
 }
 
@@ -491,6 +503,9 @@ let USE_OT_LINE_PLOT = false;
 let USE_HIST_LINE_PLOT = false;
 let USE_BINARY = false;
 let USE_STACKED = true;
+// Defaults on: the titles name the unit each plot is drawn in, which the axes
+// alone do not say.
+let SHOW_PLOT_TITLES = true;
 let GEO_VIEW = "regions";  // "regions" | "points" | "table" | "aws" | "gcp"
 // How finely the region map divides the world.  Countries is the default
 // because it is the only granularity at which every located byte is drawn:
@@ -577,6 +592,13 @@ function syncFromUrl() {
     if (logScaleCheckbox) {
         USE_LOG_SCALE = params.get("log") === "true";
         logScaleCheckbox.checked = USE_LOG_SCALE;
+    }
+
+    // Plot titles
+    const plotTitlesCheckbox = document.getElementById("plot_titles") as HTMLInputElement | null;
+    if (plotTitlesCheckbox) {
+        SHOW_PLOT_TITLES = params.get("titles") !== "false";
+        plotTitlesCheckbox.checked = SHOW_PLOT_TITLES;
     }
 
     // Cumulative
@@ -757,6 +779,26 @@ window.addEventListener("load", () => {
             load_histogram(selected_dandiset);
             load_cloud_histograms(selected_dandiset);
             load_geographic_heatmap(selected_dandiset);
+        });
+    }
+
+    // Add event listener for plot titles checkbox
+    const plotTitlesCheckbox = document.getElementById("plot_titles");
+    if (plotTitlesCheckbox) {
+        plotTitlesCheckbox.addEventListener("change", () => {
+            SHOW_PLOT_TITLES = (plotTitlesCheckbox as HTMLInputElement).checked;
+
+            const params = new URLSearchParams(window.location.search);
+            setUrlParam(params, "titles", String(SHOW_PLOT_TITLES), "true");
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
+
+            // Only the plots with titles to hide; the maps and the cloud
+            // region tables are untouched by this setting.
+            const dandiset_selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+            const selected_dandiset = dandiset_selector?.value ?? "";
+            load_over_time_plot(selected_dandiset);
+            load_histogram(selected_dandiset);
         });
     }
 
