@@ -40,7 +40,6 @@
     "@playwright/test": "^1.66.1",
     "@storybook/html-vite": "^11.0.7",
     "@types/node": "^26.6.12",
-    "@types/plotly.js": "^3.0.10",
     "@types/topojson-client": "^3.1.5",
     "@vitest/coverage-v8": "^5.1.2",
     "ast-v8-to-istanbul": "^1.0.7",
@@ -60,7 +59,7 @@
   "dependencies": {
     "@fontsource/source-sans-3": "^5.3.2",
     "js-yaml": "^5.6.1",
-    "plotly.js-dist-min": "^3.6.0",
+    "plotly.js-dist-min": "^4.3.1",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   },
