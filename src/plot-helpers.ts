@@ -7,6 +7,11 @@
 
 import { format_bytes as format_bytes_default, type GeoView } from "./utils.js";
 
+/** The element with this id, as the kind of element the page's markup makes it, or null where there is none. */
+export function element_by_id<T extends HTMLElement>(id: string): T | null {
+    return document.getElementById(id) as T | null;
+}
+
 // ── HTML escaping ─────────────────────────────────────────────────────────────
 
 /**
@@ -448,7 +453,7 @@ export function apply_view_mode(plot_id: string, table_id: string, use_table: bo
     const plot_el = document.getElementById(plot_id);
     const table_el = document.getElementById(table_id);
 
-    const section_el = (plot_el && plot_el.closest('.view-section')) as HTMLElement | null;
+    const section_el = plot_el?.closest<HTMLElement>('.view-section') ?? null;
     const outgoing_height = tallest_view_height([plot_el, table_el]);
 
     if (plot_el) plot_el.style.display = use_table ? "none" : "";
@@ -473,7 +478,7 @@ export function apply_geo_view_mode(view: GeoView): void {
     const resolutionEl = document.getElementById("geo_resolution_control");
     if (resolutionEl) resolutionEl.style.display = view === "regions" ? "" : "none";
 
-    const section_el = (mapEl && mapEl.closest('.view-section')) as HTMLElement | null;
+    const section_el = mapEl?.closest<HTMLElement>('.view-section') ?? null;
     const outgoing_height = tallest_view_height([mapEl, tableEl]);
 
     if (mapEl)   mapEl.style.display   = showMap ? "" : "none";
@@ -646,7 +651,7 @@ export function render_sortable_table(
     let sort_key = restored?.key ?? default_sort_key;
     let sort_asc  = restored?.asc ?? false; // start descending so highest values appear first
 
-    function render_table() {
+    const render_table = () => {
         const sorted = [...rows].sort((a, b) => {
             const va = a[sort_key];
             const vb = b[sort_key];
@@ -708,11 +713,11 @@ export function render_sortable_table(
             html += "</tr>";
         });
         html += "</tbody></table></div>";
-        container!.innerHTML = html;
+        container.innerHTML = html;
 
         // Attach "Data ▾" menu handlers after innerHTML is set
-        const menu = container!.querySelector(".table-data-menu");
-        const menu_btn = menu?.querySelector(".table-data-menu-btn");
+        const menu = container.querySelector(".table-data-menu");
+        const menu_btn = menu?.querySelector<HTMLElement>(".table-data-menu-btn");
         if (menu && menu_btn) {
             const close_menu = () => {
                 menu.classList.remove("open");
@@ -734,7 +739,7 @@ export function render_sortable_table(
             menu.addEventListener("keydown", (event) => {
                 if ((event as KeyboardEvent).key === "Escape") {
                     close_menu();
-                    (menu_btn as HTMLElement).focus();
+                    menu_btn.focus();
                 }
             });
 
@@ -751,20 +756,20 @@ export function render_sortable_table(
         }
 
         // Attach sort click handlers after innerHTML is set
-        container!.querySelectorAll("th[data-key]").forEach((th) => {
+        container.querySelectorAll<HTMLElement>("th[data-key]").forEach((th) => {
             th.addEventListener("click", () => {
-                const key = (th as HTMLElement).dataset.key!;
+                const key = th.dataset.key!;
                 if (key === sort_key) {
                     sort_asc = !sort_asc;
                 } else {
                     sort_key = key;
                     sort_asc  = false; // first click on a new column → descending (high→low)
                 }
-                TABLE_SORT_STATE.set(container!, { key: sort_key, asc: sort_asc, signature });
+                TABLE_SORT_STATE.set(container, { key: sort_key, asc: sort_asc, signature });
                 render_table();
             });
         });
-    }
+    };
 
     render_table();
 }

@@ -40,6 +40,7 @@ import {
 import {
     PLOTLY_DEFAULT_MARGIN_PX,
     type TableColumn,
+    element_by_id,
     make_cumulative,
     fetchWithRetry,
     fetch_text,
@@ -240,7 +241,7 @@ function toggleTheme() {
     syncThemeToggleIcon();
 
     // Re-render all plots with the new theme colors
-    const selector = document.getElementById('dandiset_selector') as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>('dandiset_selector');
     if (selector) {
         const id = selector.value;
         load_all_sections(id);
@@ -249,7 +250,7 @@ function toggleTheme() {
 
 /** Updates the toggle button icon to reflect the current theme. */
 function syncThemeToggleIcon() {
-    const btn = document.getElementById('theme_toggle_btn') as HTMLElement | null;
+    const btn = document.getElementById('theme_toggle_btn');
     if (!btn) return;
     if (IS_DARK_MODE) {
         // Currently dark → clicking will switch to light → show sun icon
@@ -285,7 +286,7 @@ function apply_over_time_group_by_visibility() {
         settingsContainer.style.display = !USE_OVER_TIME_TABLE ? "contents" : "none";
         if (USE_OVER_TIME_TABLE) {
             const panel = document.getElementById("ot_settings_panel");
-            const btn = document.getElementById("ot_settings_btn") as HTMLButtonElement | null;
+            const btn = element_by_id<HTMLButtonElement>("ot_settings_btn");
             if (panel) {
                 panel.classList.remove("open");
                 panel.setAttribute("aria-hidden", "true");
@@ -294,15 +295,15 @@ function apply_over_time_group_by_visibility() {
         }
     }
 
-    const selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("dandiset_selector");
     const isArchive = !selector || selector.value === "archive";
-    const dandisets_option = document.querySelector('#over_time_group_by option[value="dandisets"]');
+    const dandisets_option = document.querySelector<HTMLOptionElement>('#over_time_group_by option[value="dandisets"]');
     if (dandisets_option) {
-        (dandisets_option as HTMLOptionElement).hidden = !isArchive;
+        dandisets_option.hidden = !isArchive;
     }
 
     // If "dandisets" was selected but a non-archive dandiset is now active, reset to "none"
-    const groupBySelector = document.getElementById("over_time_group_by") as HTMLSelectElement | null;
+    const groupBySelector = element_by_id<HTMLSelectElement>("over_time_group_by");
     if (!isArchive && groupBySelector && groupBySelector.value === "dandisets") {
         groupBySelector.value = "none";
         OVER_TIME_GROUP_BY = "none";
@@ -315,8 +316,8 @@ function apply_over_time_group_by_visibility() {
  * If 'Daily' is currently selected, it is automatically switched to 'Weekly'.
  */
 function apply_daily_aggregation_restriction() {
-    const daily_radio = document.getElementById("aggregation_daily") as HTMLInputElement | null;
-    const daily_label = document.querySelector('label[for="aggregation_daily"]') as HTMLElement | null;
+    const daily_radio = element_by_id<HTMLInputElement>("aggregation_daily");
+    const daily_label = document.querySelector<HTMLElement>('label[for="aggregation_daily"]');
     if (!daily_radio) return;
 
     const restrict = OVER_TIME_GROUP_BY === "asset_type";
@@ -329,7 +330,7 @@ function apply_daily_aggregation_restriction() {
 
     if (restrict && TIME_AGGREGATION === "daily") {
         TIME_AGGREGATION = "weekly";
-        const weekly_radio = document.getElementById("aggregation_weekly") as HTMLInputElement | null;
+        const weekly_radio = element_by_id<HTMLInputElement>("aggregation_weekly");
         if (weekly_radio) weekly_radio.checked = true;
     }
 }
@@ -348,7 +349,7 @@ function apply_over_time_metric_visibility() {
     const bytes_only = OVER_TIME_GROUP_BY === "asset_type";
     if (bytes_only) OVER_TIME_METRIC = "bytes";
 
-    const selector = document.getElementById("over_time_metric") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("over_time_metric");
     if (!selector) return;
     selector.disabled = bytes_only;
     selector.title = bytes_only ? "Only bytes are available when grouping by asset type" : "";
@@ -363,7 +364,7 @@ function apply_over_time_metric_visibility() {
  * not dropped in the meantime.
  */
 function histogram_shows_dandisets(): boolean {
-    const selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("dandiset_selector");
     return (selector?.value || "archive") === "archive";
 }
 
@@ -383,10 +384,10 @@ function apply_histogram_metric_visibility() {
         HISTOGRAM_METRIC = default_histogram_metric(false);
     }
 
-    const selector = document.getElementById("histogram_metric") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("histogram_metric");
     if (!selector) return;
     SCALED_PLOT_METRICS.forEach((metric) => {
-        const option = selector.querySelector(`option[value="${metric}"]`) as HTMLOptionElement | null;
+        const option = selector.querySelector<HTMLOptionElement>(`option[value="${metric}"]`);
         if (option) option.hidden = !is_archive;
     });
     // Each selection lists its metrics in the column order of the table beside
@@ -856,7 +857,7 @@ function change_setting(setting: Setting, control: SettingControl): void {
 function apply_ignore_testing_visibility() {
     const container = document.getElementById("hist_ignore_testing_container");
     if (!container) return;
-    const selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("dandiset_selector");
     const is_archive = !selector || selector.value === "archive";
     container.style.display = is_archive ? "" : "none";
 }
@@ -869,7 +870,7 @@ function push_url_params(params: URLSearchParams): void {
 
 /** The Dandiset selector's current value, or "" while it has none. */
 function selected_dandiset_id(): string {
-    return (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+    return element_by_id<HTMLSelectElement>("dandiset_selector")?.value ?? "";
 }
 
 /** Redraws every section for a selection, returning one promise per section. */
@@ -943,7 +944,7 @@ window.addEventListener("resize", resizePlots);
  * again, since one drawn while hidden falls back to Plotly's default size.
  */
 function resize_plot(plot_id: string): void {
-    const el = document.getElementById(plot_id) as Plotly.PlotlyHTMLElement | null;
+    const el = element_by_id<Plotly.PlotlyHTMLElement>(plot_id);
     if (el && (el as any).data && el.offsetParent !== null) {
         Plotly.Plots.resize(el);
     }
@@ -1085,7 +1086,7 @@ Promise.all([
             return a.localeCompare(b);
         });
 
-        const selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+        const selector = element_by_id<HTMLSelectElement>("dandiset_selector");
 
         if (!selector) {
             throw new Error("Dropdown element not found on main page.");
@@ -1131,8 +1132,8 @@ Promise.all([
         }
 
         // Update the plots and URL when a new Dandiset ID is selected
-        selector.addEventListener("change", (event) => {
-            const id = (event.target as HTMLSelectElement).value;
+        selector.addEventListener("change", () => {
+            const id = selector.value;
             // Applied before the URL is written, since the selection decides
             // which metrics the histogram offers and which of them is its
             // default — both of which the "hist_metric" parameter is relative to.
@@ -1168,7 +1169,7 @@ Promise.all([
 // Points the source-data link beside the Dandiset selector at the GitHub
 // folder containing all summary tables for the current selection.
 function update_dandiset_data_link(dandiset_id: string) {
-    const link = document.getElementById("dandiset_data_link") as HTMLAnchorElement | null;
+    const link = element_by_id<HTMLAnchorElement>("dandiset_data_link");
     if (!link) return;
     const { folder } = derive_data_source_urls(`${BASE_TSV_URL}/${dandiset_id}/by_day.tsv`);
     if (folder) link.href = folder;
@@ -1270,8 +1271,8 @@ function attach_legend_tooltips(plot_element_id: string, label_to_tooltip: Recor
     const el = document.getElementById(plot_element_id);
     if (!el) return;
 
-    function inject_titles() {
-        el!.querySelectorAll(".legendtext").forEach((text_el) => {
+    const inject_titles = () => {
+        el.querySelectorAll(".legendtext").forEach((text_el) => {
             const desc = label_to_tooltip[text_el.textContent!];
             if (!desc) return;
             const group = text_el.closest(".traces");
@@ -1283,7 +1284,7 @@ function attach_legend_tooltips(plot_element_id: string, label_to_tooltip: Recor
             title_el.textContent = desc;
             group.appendChild(title_el);
         });
-    }
+    };
 
     inject_titles();
     // `el.on()` is Plotly's own event-emitter API (added to the graph div by
@@ -1442,7 +1443,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
     // Clear any locked height from the previous dandiset to avoid a stale gap
     const over_time_el = document.getElementById(plot_element_id);
-    const section_el = (over_time_el && over_time_el.closest('.view-section')) as HTMLElement | null;
+    const section_el = over_time_el?.closest<HTMLElement>('.view-section') ?? null;
     if (section_el) section_el.style.minHeight = "";
 
     // ── Grouped mode: overlay asset types ────────────────────────────────────
@@ -1821,7 +1822,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 function load_histogram(dandiset_id: string): Promise<void> {
     const controls_el = document.getElementById("histogram");
     const plot_element = document.getElementById("histogram_plot");
-    const section_el = (plot_element && plot_element.closest('.view-section')) as HTMLElement | null;
+    const section_el = plot_element?.closest<HTMLElement>('.view-section') ?? null;
 
     // Suppress entire histogram section if 'undetermined' is selected (nonsensical there)
     if (dandiset_id === "undetermined") {
@@ -2303,7 +2304,7 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
 
     // Clear any locked height from the previous dandiset before reapplying view mode
     const mapEl = document.getElementById(plot_element_id);
-    const section_el = (mapEl && mapEl.closest('.view-section')) as HTMLElement | null;
+    const section_el = mapEl?.closest<HTMLElement>('.view-section') ?? null;
     if (section_el) section_el.style.minHeight = "";
 
     const topRegionsPromise = load_top_regions_table(by_region_summary_tsv_url);
@@ -2807,7 +2808,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
  *                           features carry.  Replaced on every redraw.
  */
 function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<string, string>) {
-    const plot_element = document.getElementById(plot_element_id) as HTMLElement | null;
+    const plot_element = document.getElementById(plot_element_id);
     const map = maplibre_map(plot_element);
     if (!plot_element || !map) return;
 
@@ -2827,7 +2828,7 @@ function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<s
     map.__hover_label_attached = true;
 
     const label_element = () => {
-        let label = plot_element.querySelector(".map-hover-label") as HTMLDivElement | null;
+        let label = plot_element.querySelector<HTMLDivElement>(".map-hover-label");
         if (!label) {
             // Redrawing the plot takes the label with it, so it is looked up
             // rather than held on to.
@@ -2839,7 +2840,7 @@ function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<s
     };
 
     const hide = () => {
-        const label = plot_element.querySelector(".map-hover-label") as HTMLDivElement | null;
+        const label = plot_element.querySelector<HTMLDivElement>(".map-hover-label");
         if (label) label.style.visibility = "hidden";
     };
 
