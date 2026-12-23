@@ -11,7 +11,7 @@ import { setupDataMocks, waitForMapToSettle, waitForPlotsToRender } from "../fix
 //
 // That makes the map visible there, but it does not make it verified: what
 // Chromatic diffs is whatever image the run baked in, and accepting a changed
-// Chromatic baseline is a judgement someone makes by eye.  This suite is the
+// Chromatic baseline is a judgment someone makes by eye.  This suite is the
 // one that fails the build.  It compares the section against a PNG committed
 // beside it and, because a map's worth of regions is far too few pixels to
 // register against any workable difference tolerance, asks the map outright

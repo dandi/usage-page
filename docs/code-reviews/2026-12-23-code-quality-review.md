@@ -22,6 +22,8 @@ Scope: every tracked file of `dandi/usage-page` at `5390450` except the data fil
 
 No changes have been applied: the pull request that carries this report adds the report and its changelog entry, and nothing else.
 
+Since then, groups 1 to 3 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their seventeen findings are marked `APPLIED`. Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
+
 ## Contents
 
 <details>
@@ -289,7 +291,7 @@ None: this is the first review of this repository.
 
 ### Dead code
 
-#### DC-1 — Two imports and one parameter in `plots.ts` are never read <a id="dc-1"></a>
+#### DC-1 — Two imports and one parameter in `plots.ts` are never read — `APPLIED` <a id="dc-1"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 3 places</summary>
@@ -302,7 +304,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DC-2 — Seven style rules match nothing the page can produce <a id="dc-2"></a>
+#### DC-2 — Seven style rules match nothing the page can produce — `APPLIED` <a id="dc-2"></a>
 
 <details>
 <summary>High confidence it's safe; src/styles.css, 7 rules, 33 lines</summary>
@@ -315,7 +317,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DC-3 — Guards and list entries in `plots.ts` that cannot take effect <a id="dc-3"></a>
+#### DC-3 — Guards and list entries in `plots.ts` that cannot take effect — `APPLIED` <a id="dc-3"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 9 places</summary>
@@ -331,7 +333,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DC-4 — Five pieces of configuration change nothing <a id="dc-4"></a>
+#### DC-4 — Five pieces of configuration change nothing — `APPLIED` <a id="dc-4"></a>
 
 <details>
 <summary>High confidence it's safe; configs/vitest.config.js, configs/tsconfig.json, .github/.codecov.yml, .github/dependabot.yml</summary>
@@ -363,7 +365,7 @@ None: this is the first review of this repository.
 
 ### Duplication
 
-#### DUP-1 — Eighteen handlers repeat the same write-the-URL, read-the-selection, redraw sequence <a id="dup-1"></a>
+#### DUP-1 — Eighteen handlers repeat the same write-the-URL, read-the-selection, redraw sequence — `APPLIED` <a id="dup-1"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts:752-1061 and :1250-1267, 18 handlers</summary>
@@ -384,7 +386,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-2 — The four usage columns are written out six times, and their formatter seven <a id="dup-2"></a>
+#### DUP-2 — The four usage columns are written out six times, and their formatter seven — `APPLIED` <a id="dup-2"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 13 places, and one drifted copy in stories/</summary>
@@ -526,7 +528,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-2 — The table renderer and the TSV export each state what a cell shows <a id="con-2"></a>
+#### CON-2 — The table renderer and the TSV export each state what a cell shows — `APPLIED` <a id="con-2"></a>
 
 <details>
 <summary>High confidence it's safe; src/plot-helpers.ts, 2 places</summary>
@@ -539,7 +541,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-3 — Plotly's private map handle is reached from three places <a id="con-3"></a>
+#### CON-3 — Plotly's private map handle is reached from three places — `APPLIED` <a id="con-3"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 3 places</summary>
@@ -552,7 +554,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-4 — `ParsedRegion` can say which fields each kind of region carries <a id="con-4"></a>
+#### CON-4 — `ParsedRegion` can say which fields each kind of region carries — `APPLIED` <a id="con-4"></a>
 
 <details>
 <summary>High confidence it's safe; src/region-codes.ts:31-45, and 3 places in src/plots.ts that work around it</summary>
@@ -565,7 +567,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-5 — The remapping of Hong Kong and Macau is stated twice <a id="con-5"></a>
+#### CON-5 — The remapping of Hong Kong and Macau is stated twice — `APPLIED` <a id="con-5"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts:2436-2438 and :2833</summary>
@@ -578,7 +580,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-6 — Four section loaders return four different things <a id="con-6"></a>
+#### CON-6 — Four section loaders return four different things — `APPLIED` <a id="con-6"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 4 signatures and 1 caller</summary>
@@ -591,7 +593,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-7 — Plotly's default margin is written in two modules <a id="con-7"></a>
+#### CON-7 — Plotly's default margin is written in two modules — `APPLIED` <a id="con-7"></a>
 
 <details>
 <summary>High confidence it's safe; src/plot-helpers.ts:220-226 and src/plots.ts:3012</summary>
@@ -606,7 +608,7 @@ None: this is the first review of this repository.
 
 ### Cleanup
 
-#### CL-1 — A raw NUL byte in a string literal hides `plot-helpers.ts` from text searches <a id="cl-1"></a>
+#### CL-1 — A raw NUL byte in a string literal hides `plot-helpers.ts` from text searches — `APPLIED` <a id="cl-1"></a>
 
 <details>
 <summary>High confidence it's safe; src/plot-helpers.ts:622, 1 byte</summary>
@@ -635,7 +637,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-3 — Twenty-one British spellings, against the project's own rule <a id="cl-3"></a>
+#### CL-3 — Twenty-one British spellings, against the project's own rule — `APPLIED` <a id="cl-3"></a>
 
 <details>
 <summary>High confidence it's safe; 9 files, comments and prose only</summary>
@@ -648,7 +650,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-4 — Prose and comments that name things that no longer exist <a id="cl-4"></a>
+#### CL-4 — Prose and comments that name things that no longer exist — `APPLIED` <a id="cl-4"></a>
 
 <details>
 <summary>High confidence it's safe; README.md, 3 comments in src/, 1 in stories/, 1 in configs/</summary>
@@ -678,7 +680,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-6 — Five `let` bindings are never reassigned, and three are declared before they have a value <a id="cl-6"></a>
+#### CL-6 — Five `let` bindings are never reassigned, and three are declared before they have a value — `APPLIED` <a id="cl-6"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 7 lines</summary>
@@ -708,7 +710,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-8 — The changelog's "Upcoming" section repeats its category headings <a id="cl-8"></a>
+#### CL-8 — The changelog's "Upcoming" section repeats its category headings — `APPLIED` <a id="cl-8"></a>
 
 <details>
 <summary>High confidence it's safe; CHANGELOG.md:3-144</summary>

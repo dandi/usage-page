@@ -218,12 +218,13 @@ const WORLD_VIEW_WIDTH_PX = 1024;
 
 /**
  * The margins Plotly leaves around a plot by default, which the map is drawn
- * inside: 80 px to each side, and 100 px above the plot and 80 below it.  Used
+ * inside.  `side` is that of each side rather than of the two together.  Used
  * to work out the shape of the drawn map from the size of its container, which
  * is the only one of the two known before the map is drawn.
  */
-const PLOTLY_HORIZONTAL_MARGIN_PX = 160;
-const PLOTLY_VERTICAL_MARGIN_PX = 180;
+export const PLOTLY_DEFAULT_MARGIN_PX = { side: 80, top: 100, bottom: 80 } as const;
+const PLOTLY_HORIZONTAL_MARGIN_PX = 2 * PLOTLY_DEFAULT_MARGIN_PX.side;
+const PLOTLY_VERTICAL_MARGIN_PX = PLOTLY_DEFAULT_MARGIN_PX.top + PLOTLY_DEFAULT_MARGIN_PX.bottom;
 
 /** The fraction of the world's 360° of longitude a map of this width opens on. */
 function default_view_longitude_fraction(map_width_px: number): number {
@@ -495,7 +496,7 @@ export function derive_data_source_urls(raw_url: string): { raw: string; file: s
 
 // ── Table download ────────────────────────────────────────────────────────────
 
-interface TableColumn {
+export interface TableColumn {
     label: string;
     key: string;
     numeric: boolean;
@@ -619,7 +620,7 @@ export function render_sortable_table(
     // table with the same columns, so a container that later shows a different
     // table (the per-asset table replacing the per-Dandiset one, say) starts
     // from that table's own default.
-    const signature = columns.map((col) => col.key).join(" ");
+    const signature = columns.map((col) => col.key).join("\0");
     const remembered = TABLE_SORT_STATE.get(container);
     const restored = remembered?.signature === signature ? remembered : null;
     let sort_key = restored?.key ?? default_sort_key;
@@ -671,11 +672,9 @@ export function render_sortable_table(
         sorted.forEach((row) => {
             html += "<tr>";
             columns.forEach((col) => {
-                let val;
-                if (col.numeric) {
-                    val = (col.format_fn ?? format_fn)(row[col.key] as number);
-                } else {
-                    val = escape_html(String(row[col.key] ?? ""));
+                let val = table_cell_text(col, row, format_fn);
+                if (!col.numeric) {
+                    val = escape_html(val);
                     // Only link cells that have text to click and a well-formed
                     // http(s) target, so an empty cell never becomes an
                     // invisible link and no other URL scheme can be injected.
@@ -789,7 +788,7 @@ function info_icon_html(label: string, tooltip: string): string {
 
 /**
  * Renders the scalar totals of the current selection as a table of one metric
- * per row — laid out by the stylesheet as a row of labelled columns — instead
+ * per row — laid out by the stylesheet as a row of labeled columns — instead
  * of a sentence.  Caveats that used to trail the sentence are attached to the
  * metric they qualify as info icons; the ones about how the totals are
  * attributed at all qualify every section of the page, not just this one, and

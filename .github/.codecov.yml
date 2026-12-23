@@ -16,8 +16,6 @@ coverage:
         patch: off
 
 ignore:
-    - "src/tests/**"
-    - "src/stories/**"
     - "src/scripts/**"
     - "configs/**"
     - "dist/**"

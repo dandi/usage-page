@@ -46,7 +46,7 @@ Containment is the only test, and two kinds of coordinate are refused outright:
   it cannot place a code, usually the middle of the country.  All sixteen Polish
   voivodeships carry one such point, as do all fourteen Czech regions; taken at
   face value they would file a whole country's traffic under whichever region
-  happens to cover its centre.
+  happens to cover its center.
 
 A code left without a boundary is matched by name at runtime instead, against
 `src/configs/name_aliases.json` — a comparison rather than a guess — and a code

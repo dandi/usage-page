@@ -10,9 +10,10 @@
         "skipLibCheck": true,
         "isolatedModules": true,
         "resolveJsonModule": true,
-        "types": ["node"],
-        "typeRoots": ["../node_modules/@types"]
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "types": ["node"]
     },
-    "include": ["../src/**/*.ts", "../tests/**/*.ts", "../configs/**/*.ts", "../stories/**/*.ts"],
+    "include": ["../src/**/*.ts", "../tests/**/*.ts"],
     "exclude": ["../node_modules", "../dist"]
 }

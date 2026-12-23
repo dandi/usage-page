@@ -36,7 +36,7 @@ test.describe("DANDI Access Page", () => {
             if (msg.type() === "warning") {
                 const text = msg.text();
                 // Suppress GPU/GL driver performance warnings emitted by the
-                // software rasteriser (Swiftshader) in headless CI environments.
+                // software rasterizer (Swiftshader) in headless CI environments.
                 if (text.includes("GL Driver Message")) return;
                 console.warn(`[browser:warning] ${text}`);
             }

@@ -53,7 +53,7 @@
 
 /* ── Anti-FOUC / preload guard ───────────────────────────────────────────────
    The 'preload' class is added synchronously by the inline <head> script and
-   removed by plots.js (via requestAnimationFrame) after initTheme() and
+   removed by plots.ts (via requestAnimationFrame) after initTheme() and
    syncFromUrl() have both completed.  During this window:
    • body is invisible so the scrambled intermediate state is never seen.
    • all transitions/animations are suppressed so state changes don't play as
@@ -181,18 +181,9 @@ body {
     padding: 0 20px;
 }
 
-h1 {
-    font-weight: 300;
-    font-size: 1.8em;
-    letter-spacing: -0.01em;
-    text-align: center;
-    margin: 28px 0 16px;
-    color: var(--color-text);
-}
-
 /* ── Totals summary ──
    The scalar totals of the current selection, as a table of one metric per
-   row, laid out here as a row of labelled columns with each metric's caveats
+   row, laid out here as a row of labeled columns with each metric's caveats
    behind an info icon rather than spelled out as a footnote.
 
    The DOM rows are turned into the columns of a wrapping flex row, so that a
@@ -444,11 +435,6 @@ input[type="number"]:focus {
    the custom annotation below the map instead (GADM | Natural Earth). */
 #geography_heatmap .maplibregl-ctrl-attrib {
     display: none;
-}
-
-.MapControls {
-    margin: 24px auto 4px;
-    width: fit-content;
 }
 
 .PlotViewControls {
@@ -854,11 +840,6 @@ input[type="number"]:focus {
     border-color: var(--color-accent);
 }
 
-.settings-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
 .settings-btn svg {
     width: 16px;
     height: 16px;
@@ -1068,27 +1049,6 @@ input[type="number"]:focus {
 #aws_histogram tr:hover td,
 #gcp_histogram tr:hover td {
     background: var(--color-accent-subtle);
-}
-
-.data-sources-section {
-    text-align: center;
-    font-size: 0.8em;
-    color: var(--color-text-secondary);
-    margin: 24px auto 8px;
-}
-
-.data-sources-section a {
-    color: var(--color-accent);
-    text-decoration: none;
-}
-
-.data-sources-section a:hover {
-    text-decoration: underline;
-}
-
-.data-sources-sep {
-    margin: 0 6px;
-    color: var(--color-border);
 }
 
 /* Below the width at which the widest control bar can lay out on one row, a
