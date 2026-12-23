@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-    setUrlParam,
+    set_url_param,
     color_with_alpha,
     parse_by_day_tsv,
     parse_usage_tsv,
@@ -29,24 +29,24 @@ import {
     histogram_plot_title,
 } from "../../src/utils.ts";
 
-// ── setUrlParam ──────────────────────────────────────────────────────────────
+// ── set_url_param ──────────────────────────────────────────────────────────────
 
-describe("setUrlParam", () => {
+describe("set_url_param", () => {
     it("sets a parameter when value differs from default", () => {
         const params = new URLSearchParams();
-        setUrlParam(params, "log", "true", "false");
+        set_url_param(params, "log", "true", "false");
         expect(params.get("log")).toBe("true");
     });
 
     it("deletes the parameter when value equals default", () => {
         const params = new URLSearchParams("log=true");
-        setUrlParam(params, "log", "false", "false");
+        set_url_param(params, "log", "false", "false");
         expect(params.has("log")).toBe(false);
     });
 
     it("does not add a parameter that was already absent and equals the default", () => {
         const params = new URLSearchParams();
-        setUrlParam(params, "aggregation", "daily", "daily");
+        set_url_param(params, "aggregation", "daily", "daily");
         expect(params.has("aggregation")).toBe(false);
     });
 });
@@ -242,7 +242,7 @@ describe("aggregate_by_timebin", () => {
     it("returns data unchanged for 'daily' aggregation", () => {
         const result = aggregate_by_timebin(dates, bytes, "daily");
         expect(result.dates).toEqual(dates);
-        expect(result.bytes_sent).toEqual(bytes);
+        expect(result.values).toEqual(bytes);
     });
 
     it("sums values into weekly bins (Monday-based)", () => {
@@ -254,19 +254,19 @@ describe("aggregate_by_timebin", () => {
         expect(result.dates).toContain("2024-01-08");
         expect(result.dates).toContain("2024-01-15");
         const week1Idx = result.dates.indexOf("2024-01-01");
-        expect(result.bytes_sent[week1Idx]).toBe(300); // 100 + 200
+        expect(result.values[week1Idx]).toBe(300); // 100 + 200
     });
 
     it("sums values into monthly bins", () => {
         const result = aggregate_by_timebin(dates, bytes, "monthly");
         expect(result.dates).toEqual(["2024-01"]);
-        expect(result.bytes_sent).toEqual([1000]);
+        expect(result.values).toEqual([1000]);
     });
 
     it("sums values into yearly bins", () => {
         const result = aggregate_by_timebin(dates, bytes, "yearly");
         expect(result.dates).toEqual(["2024"]);
-        expect(result.bytes_sent).toEqual([1000]);
+        expect(result.values).toEqual([1000]);
     });
 
     it("returns bins sorted chronologically", () => {
@@ -281,7 +281,7 @@ describe("aggregate_by_timebin", () => {
         // 2024-01-07 is a Sunday — should belong to the Mon 2024-01-01 week
         const result = aggregate_by_timebin(["2024-01-01", "2024-01-07"], [10, 20], "weekly");
         const week1Idx = result.dates.indexOf("2024-01-01");
-        expect(result.bytes_sent[week1Idx]).toBe(30);
+        expect(result.values[week1Idx]).toBe(30);
     });
 });
 
@@ -326,7 +326,7 @@ describe("undetermined_bytes_per_week", () => {
         expect(undetermined_bytes_per_week(week_starts, [70, 70], daily_dates, daily_bytes)).toEqual([0, 0]);
         // Same daily data binned by year splits 70/70 into 30 for 2025 and 110 for 2026
         const yearly = aggregate_by_timebin(daily_dates, daily_bytes, "yearly");
-        expect(yearly.bytes_sent).toEqual([30, 110]);
+        expect(yearly.values).toEqual([30, 110]);
     });
 
     it("ignores daily dates outside the reported weeks", () => {

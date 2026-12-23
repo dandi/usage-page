@@ -53,8 +53,8 @@
 
 /* ── Anti-FOUC / preload guard ───────────────────────────────────────────────
    The 'preload' class is added synchronously by the inline <head> script and
-   removed by plots.ts (via requestAnimationFrame) after initTheme() and
-   syncFromUrl() have both completed.  During this window:
+   removed by plots.ts (via requestAnimationFrame) after init_theme() and
+   sync_from_url() have both completed.  During this window:
    • body is invisible so the scrambled intermediate state is never seen.
    • all transitions/animations are suppressed so state changes don't play as
      animations (e.g. theme application, URL-param sync of form controls). */

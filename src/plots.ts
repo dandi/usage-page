@@ -1,5 +1,5 @@
 import {
-    setUrlParam,
+    set_url_param,
     parse_by_day_tsv,
     parse_by_asset_type_per_week_tsv,
     aggregate_by_timebin,
@@ -38,7 +38,7 @@ import {
     type TableColumn,
     element_by_id,
     make_cumulative,
-    fetchWithRetry,
+    fetch_with_retry,
     fetch_text,
     fetch_json,
     apply_view_mode,
@@ -119,11 +119,11 @@ const LIGHT_THEME = {
 const PREFERS_DARK_MQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 // Tracks whether the page is currently in dark mode; initialized from
-// localStorage (or browser preference) in initTheme() on DOMContentLoaded.
+// localStorage (or browser preference) in init_theme() on DOMContentLoaded.
 let IS_DARK_MODE = true;
 
 /** Returns the active theme color object. */
-function getTheme() {
+function get_theme() {
     return IS_DARK_MODE ? DARK_THEME : LIGHT_THEME;
 }
 
@@ -131,8 +131,8 @@ function getTheme() {
  * Mutates `layout` in-place to apply the current theme colors and returns it.
  * Axis overrides are merged so callers can still add axis-specific options.
  */
-function applyTheme(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
-    const theme = getTheme();
+function apply_theme(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
+    const theme = get_theme();
     layout.paper_bgcolor = theme.surface;
     layout.plot_bgcolor  = theme.surface;
     layout.font = Object.assign({ color: theme.text }, layout.font || {});
@@ -223,7 +223,7 @@ function set_plot_source_url(plot_element_id: string, raw_url: string) {
  * NOTE: The defaulting logic (anything other than 'light' → dark) must stay
  * in sync with the inline anti-FOUC script in index.html <head>.
  */
-function initTheme() {
+function init_theme() {
     const saved = localStorage.getItem('theme');
     if (saved === 'dark' || saved === 'light') {
         IS_DARK_MODE = saved === 'dark';
@@ -231,7 +231,7 @@ function initTheme() {
         IS_DARK_MODE = PREFERS_DARK_MQ ? PREFERS_DARK_MQ.matches : true;
     }
     document.documentElement.setAttribute('data-theme', IS_DARK_MODE ? 'dark' : 'light');
-    syncThemeToggleIcon();
+    sync_theme_toggle_icon();
 
     // When no explicit preference is stored, keep in sync with OS theme changes.
     if (PREFERS_DARK_MQ) {
@@ -239,7 +239,7 @@ function initTheme() {
             if (localStorage.getItem('theme')) return; // user override takes precedence
             IS_DARK_MODE = e.matches;
             document.documentElement.setAttribute('data-theme', IS_DARK_MODE ? 'dark' : 'light');
-            syncThemeToggleIcon();
+            sync_theme_toggle_icon();
         });
     }
 }
@@ -248,12 +248,12 @@ function initTheme() {
  * Flips the active theme, persists it to localStorage, updates the <html>
  * attribute, and re-renders all visible plots so they adopt the new colors.
  */
-function toggleTheme() {
+function toggle_theme() {
     IS_DARK_MODE = !IS_DARK_MODE;
     const theme = IS_DARK_MODE ? 'dark' : 'light';
     localStorage.setItem('theme', theme);
     document.documentElement.setAttribute('data-theme', theme);
-    syncThemeToggleIcon();
+    sync_theme_toggle_icon();
 
     // Re-render all plots with the new theme colors
     const selector = element_by_id<HTMLSelectElement>('dandiset_selector');
@@ -264,7 +264,7 @@ function toggleTheme() {
 }
 
 /** Updates the toggle button icon to reflect the current theme. */
-function syncThemeToggleIcon() {
+function sync_theme_toggle_icon() {
     const btn = document.getElementById('theme_toggle_btn');
     if (!btn) return;
     if (IS_DARK_MODE) {
@@ -423,11 +423,11 @@ function apply_histogram_metric_visibility() {
 
 // Initialize the theme and URL-driven state as early as possible (before plots
 // are rendered) so that CSS variables, global flags, and form controls are all
-// in sync from the very first paint.  syncFromUrl() is called here instead of
+// in sync from the very first paint.  sync_from_url() is called here instead of
 // inside the window "load" handler so it always runs before any async data
 // fetch can resolve and trigger the first plot render.
 document.addEventListener("DOMContentLoaded", () => {
-    initTheme();
+    init_theme();
 
     // Set the version tag in the footer
     const versionEl = document.getElementById("site_version");
@@ -439,7 +439,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // when the data fetch Promise resolves and plots are rendered for the first
     // time, the correct settings (cumulative, group_by, etc.) are already in
     // effect.
-    syncFromUrl();
+    sync_from_url();
 
     // Remove the 'preload' class added by the inline <head> script so that CSS
     // transitions are re-enabled for all subsequent user interactions (theme
@@ -711,7 +711,7 @@ const SETTINGS: Setting[] = [
         apply: () => apply_geo_view_mode(GEO_VIEW),
         redraw: (dandiset_id) => {
             // The tables are drawn whichever view is selected; only a map waits for its own
-            if (GEO_VIEW === "regions" || GEO_VIEW === "points") load_geographic_heatmap(dandiset_id);
+            if (GEO_VIEW === "regions" || GEO_VIEW === "points") load_geography(dandiset_id);
         },
     }),
     choice({
@@ -721,7 +721,7 @@ const SETTINGS: Setting[] = [
         get: () => GEO_RESOLUTION,
         set: (resolution) => { GEO_RESOLUTION = resolution; },
         redraw: (dandiset_id) => {
-            if (GEO_VIEW === "regions") load_geographic_heatmap(dandiset_id);
+            if (GEO_VIEW === "regions") load_geography(dandiset_id);
         },
     }),
     switch_between(["plot", "table"], {
@@ -830,7 +830,7 @@ function apply_setting(setting: Setting, value: string | null): void {
  * Reads every setting from the URL, without redrawing any plot.  Called on
  * initial load and whenever the browser navigates back/forward.
  */
-function syncFromUrl() {
+function sync_from_url() {
     const params = new URLSearchParams(window.location.search);
     SETTINGS.forEach((setting) => apply_setting(setting, params.get(setting.param)));
 }
@@ -843,7 +843,7 @@ function change_setting(setting: Setting, control: SettingControl): void {
 
     const params = new URLSearchParams(window.location.search);
     const also_changed = (setting.also_changes ?? []).flatMap((param) => SETTINGS.filter((other) => other.param === param));
-    [setting, ...also_changed].forEach((changed) => setUrlParam(params, changed.param, changed.get(), changed.fallback()));
+    [setting, ...also_changed].forEach((changed) => set_url_param(params, changed.param, changed.get(), changed.fallback()));
     push_url_params(params);
 
     setting.redraw(selected_dandiset_id());
@@ -878,8 +878,8 @@ function load_all_sections(dandiset_id: string): Promise<void>[] {
     return [
         load_over_time_plot(dandiset_id),
         load_histogram(dandiset_id),
-        load_cloud_histograms(dandiset_id),
-        load_geographic_heatmap(dandiset_id),
+        load_cloud_tables(dandiset_id),
+        load_geography(dandiset_id),
     ];
 }
 
@@ -888,7 +888,7 @@ function load_all_sections(dandiset_id: string): Promise<void>[] {
  * Clicking the button toggles the panel; clicking outside or pressing Escape
  * closes it.
  */
-function setupSettingsPanel(btnId: string, panelId: string): void {
+function setup_settings_panel(btnId: string, panelId: string): void {
     const btn = document.getElementById(btnId);
     const panel = document.getElementById(panelId);
     if (!btn || !panel) return;
@@ -919,13 +919,13 @@ window.addEventListener("load", () => {
     // Theme toggle button
     const themeToggleBtn = document.getElementById("theme_toggle_btn");
     if (themeToggleBtn) {
-        themeToggleBtn.addEventListener("click", toggleTheme);
+        themeToggleBtn.addEventListener("click", toggle_theme);
     }
 
     // Settings panels (gear wheels) open/close
-    setupSettingsPanel("settings_btn", "settings_panel");
-    setupSettingsPanel("ot_settings_btn", "ot_settings_panel");
-    setupSettingsPanel("hist_settings_btn", "hist_settings_panel");
+    setup_settings_panel("settings_btn", "settings_panel");
+    setup_settings_panel("ot_settings_btn", "ot_settings_panel");
+    setup_settings_panel("hist_settings_btn", "hist_settings_panel");
 
     SETTINGS.forEach((setting) => {
         document.querySelectorAll<SettingControl>(setting.control).forEach((control) => {
@@ -935,7 +935,7 @@ window.addEventListener("load", () => {
 });
 
 // Add an event listener for window resize
-window.addEventListener("resize", resizePlots);
+window.addEventListener("resize", resize_plots);
 
 /**
  * Re-sizes a rendered Plotly graph to its container, doing nothing when the
@@ -972,7 +972,7 @@ function maplibre_map(plot_element: HTMLElement | null): MapLibreMap | undefined
     return (plot_element as any)?._fullLayout?.map?._subplot?.map;
 }
 
-function resizePlots() {
+function resize_plots() {
     const plotIds = ["over_time_plot", "histogram_plot", "geography_heatmap"];
     plotIds.forEach(resize_plot);
 
@@ -987,7 +987,7 @@ function resizePlots() {
 
 // Only the points map plots these, and it waits on this rather than racing it:
 // a map drawn before the coordinates arrive would drop every marker it has.
-const REGION_COORDINATES_PROMISE: Promise<void> = fetchWithRetry(REGION_CODES_TO_LATITUDE_LONGITUDE_URL)
+const REGION_COORDINATES_PROMISE: Promise<void> = fetch_with_retry(REGION_CODES_TO_LATITUDE_LONGITUDE_URL)
     .then((response) => response.text())
     .then((data) => {
         // An empty document parses to nothing at all; the lookup stays an object
@@ -1003,7 +1003,7 @@ const REGION_COORDINATES_PROMISE: Promise<void> = fetchWithRetry(REGION_CODES_TO
 // and initial plots are only rendered once BOTH have resolved. This prevents a race
 // condition where update_totals("archive") is called before ALL_DANDISET_TOTALS["archive"]
 // has been populated.
-const archiveTotalsPromise = fetchWithRetry(ARCHIVE_TOTALS_URL)
+const archiveTotalsPromise = fetch_with_retry(ARCHIVE_TOTALS_URL)
     .then((response) => response.text())
     .then((archive_totals_text) => {
         ALL_DANDISET_TOTALS["archive"] = JSON.parse(archive_totals_text);
@@ -1017,7 +1017,7 @@ const archiveTotalsPromise = fetchWithRetry(ARCHIVE_TOTALS_URL)
         }
     });
 
-const allDandisetTotalsPromise = fetchWithRetry(ALL_DANDISET_TOTALS_URL)
+const allDandisetTotalsPromise = fetch_with_retry(ALL_DANDISET_TOTALS_URL)
     .then((response) => response.text())
     .then((all_dandiset_totals_text) => {
         Object.assign(ALL_DANDISET_TOTALS, JSON.parse(all_dandiset_totals_text));
@@ -1070,7 +1070,7 @@ Promise.all([
         // if (in edge cases such as Service Worker caching) the fetch resolved
         // before DOMContentLoaded, this call ensures the URL-driven settings
         // are applied before any plot is rendered for the first time.
-        syncFromUrl();
+        sync_from_url();
 
         const dandiset_ids = Object.keys(ALL_DANDISET_TOTALS);
         dandiset_ids.sort((a, b) => {
@@ -1100,11 +1100,11 @@ Promise.all([
         });
 
         // Normalize a raw dandiset ID to a valid selection, falling back to "archive"
-        const validateDandisetId = (raw: string | null) => (raw && dandiset_ids.includes(raw) ? raw : "archive");
+        const validate_dandiset_id = (raw: string | null) => (raw && dandiset_ids.includes(raw) ? raw : "archive");
 
         // Update the selector and reload all plots/totals for the given dandiset ID
-        const setSelectedDandiset = (rawId: string | null) => {
-            const id = validateDandisetId(rawId);
+        const set_selected_dandiset = (rawId: string | null) => {
+            const id = validate_dandiset_id(rawId);
             selector.value = id;
             apply_over_time_group_by_visibility();
             apply_over_time_metric_visibility();
@@ -1118,7 +1118,7 @@ Promise.all([
         // Check URL for a dandiset parameter and load initial plots
         const urlParams = new URLSearchParams(window.location.search);
         const initialHash = window.location.hash;
-        const initialPromises = setSelectedDandiset(urlParams.get("dandiset"));
+        const initialPromises = set_selected_dandiset(urlParams.get("dandiset"));
 
         // Once all initial plots have rendered, re-scroll to the URL hash anchor so
         // that async data loading (which expands the page) doesn't leave the user at
@@ -1137,7 +1137,7 @@ Promise.all([
             // Applied before the URL is written, since the selection decides
             // which metrics the histogram offers and which of them is its
             // default — both of which the "hist_metric" parameter is relative to.
-            setSelectedDandiset(id);
+            set_selected_dandiset(id);
 
             const params = new URLSearchParams(window.location.search);
             if (id === "archive") {
@@ -1145,15 +1145,15 @@ Promise.all([
             } else {
                 params.set("dandiset", id);
             }
-            setUrlParam(params, "hist_metric", HISTOGRAM_METRIC, default_histogram_metric(id === "archive"));
+            set_url_param(params, "hist_metric", HISTOGRAM_METRIC, default_histogram_metric(id === "archive"));
             push_url_params(params);
         });
 
         // Handle browser back/forward navigation
         window.addEventListener("popstate", () => {
             const params = new URLSearchParams(window.location.search);
-            syncFromUrl();
-            setSelectedDandiset(params.get("dandiset"));
+            sync_from_url();
+            set_selected_dandiset(params.get("dandiset"));
         });
     })
     .catch((error) => {
@@ -1297,7 +1297,7 @@ function attach_legend_tooltips(plot_element_id: string, label_to_tooltip: Recor
  * the page's settings and theme.  `peak_value` is the largest plotted value.
  */
 function build_over_time_layout(dates: string[], peak_value: number): Partial<Plotly.Layout> {
-    return applyTheme(
+    return apply_theme(
         over_time_layout(dates, peak_value, {
             metric: OVER_TIME_METRIC,
             aggregation: TIME_AGGREGATION,
@@ -1354,7 +1354,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 const plot_info = asset_types.map((type, i) => {
                     const raw_bytes = series_map.get(type) ?? [];
                     const agg = aggregate_by_timebin(raw_dates, raw_bytes, effective_aggregation);
-                    const plot_data = USE_CUMULATIVE ? make_cumulative(agg.bytes_sent) : agg.bytes_sent;
+                    const plot_data = USE_CUMULATIVE ? make_cumulative(agg.values) : agg.values;
                     const human_readable = plot_data.map((b) => format_bytes(b));
                     const color = DANDISET_BAR_COLORS[i % DANDISET_BAR_COLORS.length];
                     all_dates_for_layout.push(...agg.dates);
@@ -1385,7 +1385,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     // than leaving an always-empty entry in the legend
                     if (undetermined_weekly.some((bytes) => bytes > 0)) {
                         const agg_other = aggregate_by_timebin(raw_dates, undetermined_weekly, effective_aggregation);
-                        const other_y = USE_CUMULATIVE ? make_cumulative(agg_other.bytes_sent) : agg_other.bytes_sent;
+                        const other_y = USE_CUMULATIVE ? make_cumulative(agg_other.values) : agg_other.values;
                         const other_human_readable = other_y.map((b) => format_bytes(b));
                         plot_info.push({
                             ...grouped_trace_style(REMAINDER_COLOR, 0.15, USE_OT_LINE_PLOT, USE_STACKED),
@@ -1424,12 +1424,12 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     const agg_req = aggregate_by_timebin(archive_data.dates, archive_data.requests, effective_aggregation);
                     const agg_dl = aggregate_by_timebin(archive_data.dates, archive_data.downloads, effective_aggregation);
                     const agg_views = aggregate_by_timebin(archive_data.dates, archive_data.views, effective_aggregation);
-                    const req_by_date = new Map(agg_req.dates.map((d, i) => [d, agg_req.bytes_sent[i]]));
-                    const dl_by_date = new Map(agg_dl.dates.map((d, i) => [d, agg_dl.bytes_sent[i]]));
-                    const views_by_date = new Map(agg_views.dates.map((d, i) => [d, agg_views.bytes_sent[i]]));
+                    const req_by_date = new Map(agg_req.dates.map((d, i) => [d, agg_req.values[i]]));
+                    const dl_by_date = new Map(agg_dl.dates.map((d, i) => [d, agg_dl.values[i]]));
+                    const views_by_date = new Map(agg_views.dates.map((d, i) => [d, agg_views.values[i]]));
                     const combined = agg_total.dates.map((date, i) => ({
                         date,
-                        bytes: agg_total.bytes_sent[i],
+                        bytes: agg_total.values[i],
                         requests: req_by_date.get(date) ?? 0,
                         downloads: dl_by_date.get(date) ?? 0,
                         views: views_by_date.get(date) ?? 0,
@@ -1439,7 +1439,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                         ...USAGE_COLUMNS,
                     ], combined, format_bytes, tsv_url);
                 } else {
-                    const combined = agg_total.dates.map((date, i) => ({ date, bytes: agg_total.bytes_sent[i] }));
+                    const combined = agg_total.dates.map((date, i) => ({ date, bytes: agg_total.values[i] }));
                     render_sortable_table("over_time_table", TIME_BINS[effective_aggregation].table_title, [
                         { label: TIME_BINS[effective_aggregation].date_label, key: "date", numeric: false },
                         { label: "Bytes", key: "bytes", numeric: true },
@@ -1474,7 +1474,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     const agg_req = aggregate_by_timebin(raw_dates, raw_requests, TIME_AGGREGATION);
                     const agg_dl = aggregate_by_timebin(raw_dates, raw_downloads, TIME_AGGREGATION);
                     const agg_views = aggregate_by_timebin(raw_dates, raw_views, TIME_AGGREGATION);
-                    return { id, dates: agg.dates, bytes_sent: agg.bytes_sent, requests: agg_req.bytes_sent, downloads: agg_dl.bytes_sent, views: agg_views.bytes_sent };
+                    return { id, dates: agg.dates, bytes: agg.values, requests: agg_req.values, downloads: agg_dl.values, views: agg_views.values };
                 })
                 .catch((err) => {
                     console.warn(`Skipping dandiset ${id} in grouped view:`, err);
@@ -1490,16 +1490,16 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
         return Promise.all([Promise.all(per_series_promises), archive_promise])
             .then(([series_results, archive_data]) => {
-                const valid_series = series_results.filter((s): s is { id: string; dates: string[]; bytes_sent: number[]; requests: number[]; downloads: number[]; views: number[] } => s !== null);
+                const valid_series = series_results.filter((s): s is { id: string; dates: string[]; bytes: number[]; requests: number[]; downloads: number[]; views: number[] } => s !== null);
 
                 // Compute global bin edges: union of all dandiset bins and archive bins.
                 // Aligning every series to the same x-axis eliminates gaps between bars
                 // that would otherwise appear when dandisets have different date ranges.
                 const global_bin_set = new Set(valid_series.flatMap((s) => s.dates));
-                let archive_agg: { dates: string[]; bytes_sent: number[] } | null = null;
-                let archive_agg_req: { bytes_sent: number[] } | null = null;
-                let archive_agg_dl: { bytes_sent: number[] } | null = null;
-                let archive_agg_views: { bytes_sent: number[] } | null = null;
+                let archive_agg: { dates: string[]; values: number[] } | null = null;
+                let archive_agg_req: { values: number[] } | null = null;
+                let archive_agg_dl: { values: number[] } | null = null;
+                let archive_agg_views: { values: number[] } | null = null;
                 if (archive_data) {
                     archive_agg = aggregate_by_timebin(archive_data.dates, archive_data.bytes, TIME_AGGREGATION);
                     archive_agg_req = aggregate_by_timebin(archive_data.dates, archive_data.requests, TIME_AGGREGATION);
@@ -1519,7 +1519,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 const aligned_series = valid_series.map((series) => ({
                     id: series.id,
                     metrics: {
-                        bytes: align_to_bins(series.dates, series.bytes_sent),
+                        bytes: align_to_bins(series.dates, series.bytes),
                         views: align_to_bins(series.dates, series.views),
                         downloads: align_to_bins(series.dates, series.downloads),
                         requests: align_to_bins(series.dates, series.requests),
@@ -1557,10 +1557,10 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 // Build an "Other" series: archive total minus the sum of all top-N dandisets
                 if (archive_agg) {
                     const archive_metrics: Record<UsageMetric, number[]> = {
-                        bytes: align_to_bins(archive_agg.dates, archive_agg.bytes_sent),
-                        views: align_to_bins(archive_agg.dates, archive_agg_views!.bytes_sent),
-                        downloads: align_to_bins(archive_agg.dates, archive_agg_dl!.bytes_sent),
-                        requests: align_to_bins(archive_agg.dates, archive_agg_req!.bytes_sent),
+                        bytes: align_to_bins(archive_agg.dates, archive_agg.values),
+                        views: align_to_bins(archive_agg.dates, archive_agg_views!.values),
+                        downloads: align_to_bins(archive_agg.dates, archive_agg_dl!.values),
+                        requests: align_to_bins(archive_agg.dates, archive_agg_req!.values),
                     };
                     // Every metric of "Other" is the archive total less the sum
                     // of the top-N series, differenced after cumulating when the
@@ -1608,10 +1608,10 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 if (archive_data && archive_agg) {
                     const combined_days = archive_agg.dates.map((date, i) => ({
                         date,
-                        bytes: archive_agg!.bytes_sent[i],
-                        requests: archive_agg_req!.bytes_sent[i],
-                        downloads: archive_agg_dl!.bytes_sent[i],
-                        views: archive_agg_views!.bytes_sent[i],
+                        bytes: archive_agg!.values[i],
+                        requests: archive_agg_req!.values[i],
+                        downloads: archive_agg_dl!.values[i],
+                        views: archive_agg_views!.values[i],
                     }));
                     render_sortable_table("over_time_table", TIME_BINS[TIME_AGGREGATION].table_title, [
                         { label: TIME_BINS[TIME_AGGREGATION].date_label, key: "date",  numeric: false },
@@ -1643,10 +1643,10 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
             const agg_dl = aggregate_by_timebin(raw_dates, raw_downloads, TIME_AGGREGATION);
             const agg_views = aggregate_by_timebin(raw_dates, raw_views, TIME_AGGREGATION);
             const dates = aggregated.dates;
-            const bytes_sent = aggregated.bytes_sent;
-            const requests = agg_req.bytes_sent;
-            const downloads = agg_dl.bytes_sent;
-            const views = agg_views.bytes_sent;
+            const bytes_sent = aggregated.values;
+            const requests = agg_req.values;
+            const downloads = agg_dl.values;
+            const views = agg_views.values;
 
             // Convert to cumulative if the checkbox is checked
             const display = (values: number[]) => (USE_CUMULATIVE ? make_cumulative(values) : values);
@@ -1663,7 +1663,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
             const plot_info = [
                 {
-                    ...single_trace_style(getTheme().accent, USE_OT_LINE_PLOT),
+                    ...single_trace_style(get_theme().accent, USE_OT_LINE_PLOT),
                     x: dates,
                     y: plot_data,
                     text: dates.map((date, index) =>
@@ -1794,7 +1794,7 @@ function load_dandiset_histogram(): Promise<void> {
 
         const plot_data = [
             {
-                ...single_trace_style(getTheme().accent, USE_HIST_LINE_PLOT),
+                ...single_trace_style(get_theme().accent, USE_HIST_LINE_PLOT),
                 x: sorted_dandiset_ids,
                 y: plot_combined.map(item => item[HISTOGRAM_METRIC]),
                 text: plot_combined.map((item) =>
@@ -1812,7 +1812,7 @@ function load_dandiset_histogram(): Promise<void> {
             }
         ];
 
-        const layout = applyTheme({
+        const layout = apply_theme({
             bargap: 0,
             title: {
                 text: histogram_plot_title(HISTOGRAM_METRIC, peak_plotted_value(plot_data, false), "Dandiset", USE_BINARY),
@@ -1904,7 +1904,7 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
             // Use sorted arrays in the plot
             const plot_data = [
                 {
-                    ...single_trace_style(getTheme().accent, USE_HIST_LINE_PLOT),
+                    ...single_trace_style(get_theme().accent, USE_HIST_LINE_PLOT),
                     x: plot_combined.map(item => item.name),
                     y: plot_combined.map(item => item[metric]),
                     text: plot_combined.map((item) =>
@@ -1921,7 +1921,7 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
                 }
             ];
 
-            const layout = applyTheme({
+            const layout = apply_theme({
                 bargap: 0,
                 title: {
                     text: histogram_plot_title(metric, peak_plotted_value(plot_data, false), "asset", USE_BINARY),
@@ -1975,7 +1975,7 @@ function load_usage_by_region(url: string): Promise<readonly UsageRow[]> {
 }
 
 // Function to fetch and render one cloud provider's regions as a table
-function load_cloud_histogram(dandiset_id: string, provider: "AWS" | "GCP", element_id: string): Promise<void> {
+function load_cloud_table(dandiset_id: string, provider: "AWS" | "GCP", element_id: string): Promise<void> {
     const element = document.getElementById(element_id);
     if (!element) return Promise.resolve();
 
@@ -2008,10 +2008,10 @@ function load_cloud_histogram(dandiset_id: string, provider: "AWS" | "GCP", elem
 }
 
 // Function to fetch and render the per-provider cloud region tables (AWS and GCP)
-function load_cloud_histograms(dandiset_id: string): Promise<void> {
+function load_cloud_tables(dandiset_id: string): Promise<void> {
     return Promise.all([
-        load_cloud_histogram(dandiset_id, "AWS", "aws_histogram"),
-        load_cloud_histogram(dandiset_id, "GCP", "gcp_histogram"),
+        load_cloud_table(dandiset_id, "AWS", "aws_histogram"),
+        load_cloud_table(dandiset_id, "GCP", "gcp_histogram"),
     ]).then(() => undefined);
 }
 
@@ -2098,7 +2098,7 @@ function load_top_regions_table(by_region_summary_tsv_url: string): Promise<void
 }
 
 // Function to fetch and render heatmap over geography
-function load_geographic_heatmap(dandiset_id: string): Promise<void> {
+function load_geography(dandiset_id: string): Promise<void> {
     const plot_element_id = "geography_heatmap";
     const by_region_summary_tsv_url = `${BASE_TSV_URL}/${dandiset_id}/by_region.tsv`;
 
@@ -2200,7 +2200,7 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
                 points_element ? points_element.offsetHeight : 450,
             );
 
-            const layout = applyTheme({
+            const layout = apply_theme({
                 title: {
                     text: "Usage by region",
                     font: { size: 24 },
@@ -2209,14 +2209,14 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
                     projection: { type: "equirectangular" },
                     lonaxis: { range: default_view.longitude_range },
                     lataxis: { range: default_view.latitude_range },
-                    bgcolor: getTheme().surface,
-                    lakecolor: getTheme().bg,
-                    landcolor: getTheme().border,
+                    bgcolor: get_theme().surface,
+                    lakecolor: get_theme().bg,
+                    landcolor: get_theme().border,
                     showocean: true,
-                    oceancolor: getTheme().bg,
+                    oceancolor: get_theme().bg,
                     showlakes: true,
                     showland: true,
-                    countrycolor: getTheme().border,
+                    countrycolor: get_theme().border,
                 },
             });
 
@@ -2265,7 +2265,7 @@ function world_basemap_style(theme: typeof DARK_THEME): object {
 
 // Function to fetch and render choropleth over geography
 function load_geographic_choropleth(plot_element_id: string, by_region_summary_tsv_url: string): Promise<void> {
-    const theme = getTheme();
+    const theme = get_theme();
     return Promise.all([
         load_choropleth_data(),
         load_usage_by_region(by_region_summary_tsv_url),
@@ -2442,7 +2442,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
                 mapWidth - (is_narrow_map ? narrow_map_margin.l : PLOTLY_DEFAULT_MARGIN_PX.side) - PLOTLY_DEFAULT_MARGIN_PX.side,
             );
 
-        const layout = applyTheme({
+        const layout = apply_theme({
             title: {
                 text: "Usage by region",
                 font: { size: 24 },
@@ -2464,7 +2464,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
                     align: "left",
                     font: {
                         size: 10,
-                        color: getTheme().textSecondary,
+                        color: get_theme().textSecondary,
                     },
                 },
             ],

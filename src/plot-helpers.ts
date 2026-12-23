@@ -30,11 +30,11 @@ export function escape_html(str: string): string {
 // ── Cumulative transform ──────────────────────────────────────────────────────
 
 /**
- * Returns a new array where each element is the running sum of `bytes_sent`
+ * Returns a new array where each element is the running sum of `values`
  * up to and including that index.
  */
-export function make_cumulative(bytes_sent: number[]): number[] {
-    return bytes_sent.reduce((acc: number[], value, index) => {
+export function make_cumulative(values: number[]): number[] {
+    return values.reduce((acc: number[], value, index) => {
         acc.push((acc[index - 1] || 0) + value);
         return acc;
     }, []);
@@ -54,7 +54,7 @@ export function make_cumulative(bytes_sent: number[]): number[] {
  * @returns Resolves with the successful Response.
  * @throws After all retries are exhausted, or immediately on a non-retryable error.
  */
-export async function fetchWithRetry(url: string, options: RequestInit = {}, maxRetries = 4, baseDelay = 1000): Promise<Response> {
+export async function fetch_with_retry(url: string, options: RequestInit = {}, maxRetries = 4, baseDelay = 1000): Promise<Response> {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         let response;
         try {
@@ -86,11 +86,11 @@ export async function fetchWithRetry(url: string, options: RequestInit = {}, max
         await new Promise((resolve) => setTimeout(resolve, delay));
     }
     // This line is unreachable but satisfies TypeScript's control-flow analysis
-    throw new Error("fetchWithRetry: exhausted retries");
+    throw new Error("fetch_with_retry: exhausted retries");
 }
 
 /**
- * Fetches `url` once, without fetchWithRetry's retries, and rejects with the
+ * Fetches `url` once, without fetch_with_retry's retries, and rejects with the
  * message `failure` words for any response that is not a success.
  */
 async function fetch_ok(url: string, failure: (response: Response) => string): Promise<Response> {
@@ -154,10 +154,10 @@ export async function decode_maybe_gzipped_response(response: Response): Promise
 
 /**
  * Fetches a (possibly gzipped) file and returns its decoded text, retrying
- * transient failures via `fetchWithRetry`.
+ * transient failures via `fetch_with_retry`.
  */
 export async function fetch_maybe_gzipped_text(url: string): Promise<string> {
-    return decode_maybe_gzipped_response(await fetchWithRetry(url));
+    return decode_maybe_gzipped_response(await fetch_with_retry(url));
 }
 
 // ── Dandiset ID → value mappings ───────────────────────────────────────────
@@ -471,27 +471,27 @@ export function apply_view_mode(plot_id: string, table_id: string, use_table: bo
  * anywhere else.
  */
 export function apply_geo_view_mode(view: GeoView): void {
-    const mapEl   = document.getElementById("geography_heatmap");
-    const tableEl = document.getElementById("geo_table_section");
-    const showMap = (view === "regions" || view === "points");
+    const map_el   = document.getElementById("geography_heatmap");
+    const table_el = document.getElementById("geo_table_section");
+    const show_map = (view === "regions" || view === "points");
 
-    const resolutionEl = document.getElementById("geo_resolution_control");
-    if (resolutionEl) resolutionEl.style.display = view === "regions" ? "" : "none";
+    const resolution_el = document.getElementById("geo_resolution_control");
+    if (resolution_el) resolution_el.style.display = view === "regions" ? "" : "none";
 
-    const section_el = mapEl?.closest<HTMLElement>('.view-section') ?? null;
-    const outgoing_height = tallest_view_height([mapEl, tableEl]);
+    const section_el = map_el?.closest<HTMLElement>('.view-section') ?? null;
+    const outgoing_height = tallest_view_height([map_el, table_el]);
 
-    if (mapEl)   mapEl.style.display   = showMap ? "" : "none";
-    if (tableEl) tableEl.style.display = showMap ? "none" : "";
+    if (map_el)   map_el.style.display   = show_map ? "" : "none";
+    if (table_el) table_el.style.display = show_map ? "none" : "";
     // When showing a table, hide the ones that aren't selected
-    const regionsEl = document.getElementById("top_regions_table");
-    const awsEl     = document.getElementById("aws_histogram");
-    const gcpEl     = document.getElementById("gcp_histogram");
-    if (regionsEl) regionsEl.style.display = (view === "table") ? "" : "none";
-    if (awsEl)     awsEl.style.display     = (view === "aws")   ? "" : "none";
-    if (gcpEl)     gcpEl.style.display     = (view === "gcp")   ? "" : "none";
+    const regions_el = document.getElementById("top_regions_table");
+    const aws_el     = document.getElementById("aws_histogram");
+    const gcp_el     = document.getElementById("gcp_histogram");
+    if (regions_el) regions_el.style.display = (view === "table") ? "" : "none";
+    if (aws_el)     aws_el.style.display     = (view === "aws")   ? "" : "none";
+    if (gcp_el)     gcp_el.style.display     = (view === "gcp")   ? "" : "none";
 
-    reserve_section_height(section_el, showMap ? mapEl : tableEl, outgoing_height);
+    reserve_section_height(section_el, show_map ? map_el : table_el, outgoing_height);
 }
 
 // ── Source-data URL derivation ────────────────────────────────────────────────

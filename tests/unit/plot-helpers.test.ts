@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 import {
     escape_html,
     make_cumulative,
-    fetchWithRetry,
+    fetch_with_retry,
     fetch_text,
     fetch_json,
     apply_view_mode,
@@ -114,9 +114,9 @@ describe("fetch_text and fetch_json", () => {
     });
 });
 
-// ── fetchWithRetry ────────────────────────────────────────────────────────────
+// ── fetch_with_retry ────────────────────────────────────────────────────────────
 
-describe("fetchWithRetry", () => {
+describe("fetch_with_retry", () => {
     afterEach(() => {
         vi.restoreAllMocks();
     });
@@ -125,7 +125,7 @@ describe("fetchWithRetry", () => {
         const mockResponse = { ok: true, status: 200 };
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockResponse));
 
-        const result = await fetchWithRetry("https://example.com/data");
+        const result = await fetch_with_retry("https://example.com/data");
         expect(result).toBe(mockResponse);
         expect(fetch).toHaveBeenCalledTimes(1);
     });
@@ -134,7 +134,7 @@ describe("fetchWithRetry", () => {
         const mockResponse = { ok: false, status: 404, statusText: "Not Found" };
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockResponse));
 
-        await expect(fetchWithRetry("https://example.com/missing", {}, 3, 0)).rejects.toThrow(
+        await expect(fetch_with_retry("https://example.com/missing", {}, 3, 0)).rejects.toThrow(
             "HTTP error 404: Not Found"
         );
         expect(fetch).toHaveBeenCalledTimes(1);
@@ -145,7 +145,7 @@ describe("fetchWithRetry", () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockResponse));
 
         await expect(
-            fetchWithRetry("https://example.com/flaky", {}, 2, 0)
+            fetch_with_retry("https://example.com/flaky", {}, 2, 0)
         ).rejects.toThrow("HTTP error 503: Service Unavailable");
         // 1 initial attempt + 2 retries = 3 total calls
         expect(fetch).toHaveBeenCalledTimes(3);
@@ -159,7 +159,7 @@ describe("fetchWithRetry", () => {
             vi.fn().mockResolvedValueOnce(failResponse).mockResolvedValueOnce(okResponse)
         );
 
-        const result = await fetchWithRetry("https://example.com/flaky", {}, 3, 0);
+        const result = await fetch_with_retry("https://example.com/flaky", {}, 3, 0);
         expect(result).toBe(okResponse);
         expect(fetch).toHaveBeenCalledTimes(2);
     });
@@ -172,7 +172,7 @@ describe("fetchWithRetry", () => {
             vi.fn().mockRejectedValueOnce(networkError).mockResolvedValueOnce(okResponse)
         );
 
-        const result = await fetchWithRetry("https://example.com/unreliable", {}, 3, 0);
+        const result = await fetch_with_retry("https://example.com/unreliable", {}, 3, 0);
         expect(result).toBe(okResponse);
         expect(fetch).toHaveBeenCalledTimes(2);
     });
@@ -182,7 +182,7 @@ describe("fetchWithRetry", () => {
         vi.stubGlobal("fetch", vi.fn().mockRejectedValue(networkError));
 
         await expect(
-            fetchWithRetry("https://example.com/down", {}, 2, 0)
+            fetch_with_retry("https://example.com/down", {}, 2, 0)
         ).rejects.toThrow("Network failure");
         expect(fetch).toHaveBeenCalledTimes(3);
     });

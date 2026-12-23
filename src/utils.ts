@@ -81,7 +81,7 @@ export const TIME_BINS: Record<TimeAggregation, TimeBin> = {
     },
 };
 
-export function setUrlParam(params: URLSearchParams, key: string, value: string, defaultValue: string): void {
+export function set_url_param(params: URLSearchParams, key: string, value: string, defaultValue: string): void {
     if (value === defaultValue) {
         params.delete(key);
     } else {
@@ -170,9 +170,9 @@ export function parse_by_asset_type_per_week_tsv(text: string): { dates: string[
     return { dates, asset_types, series_map };
 }
 
-export function aggregate_by_timebin(dates: string[], bytes_sent: number[], aggregation: TimeAggregation): { dates: string[]; bytes_sent: number[] } {
+export function aggregate_by_timebin(dates: string[], values: number[], aggregation: TimeAggregation): { dates: string[]; values: number[] } {
     if (aggregation === "daily") {
-        return { dates, bytes_sent };
+        return { dates, values };
     }
 
     const bin_map = new Map<string, number>();
@@ -191,14 +191,14 @@ export function aggregate_by_timebin(dates: string[], bytes_sent: number[], aggr
         } else { // "yearly"
             bin_key = date_str.slice(0, 4); // "YYYY"
         }
-        bin_map.set(bin_key, (bin_map.get(bin_key) ?? 0) + bytes_sent[i]);
+        bin_map.set(bin_key, (bin_map.get(bin_key) ?? 0) + values[i]);
     });
 
     // ISO strings sort lexicographically, so this preserves chronological order
     const sorted_keys = Array.from(bin_map.keys()).sort();
     return {
         dates: sorted_keys,
-        bytes_sent: sorted_keys.map((k) => bin_map.get(k) as number),
+        values: sorted_keys.map((k) => bin_map.get(k) as number),
     };
 }
 
@@ -222,7 +222,7 @@ export function undetermined_bytes_per_week(
     daily_bytes: number[],
 ): number[] {
     const weekly = aggregate_by_timebin(daily_dates, daily_bytes, "weekly");
-    const total_by_week = new Map(weekly.dates.map((date, i) => [date, weekly.bytes_sent[i]]));
+    const total_by_week = new Map(weekly.dates.map((date, i) => [date, weekly.values[i]]));
     return week_starts.map((week, i) =>
         Math.max(0, (total_by_week.get(week) ?? 0) - (accounted_bytes[i] ?? 0))
     );
