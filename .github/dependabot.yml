@@ -8,6 +8,16 @@ updates:
     assignees:
       - "CodyCBakerPhD"
     labels: []
+    # One pull request for everything, except that Plotly, which draws every
+    # chart, gets its own.  A package joins the first group that matches it.
+    groups:
+      plotly:
+        patterns:
+          - "plotly.js*"
+          - "@types/plotly.js"
+      packages:
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     # "/" covers the workflows alone; an action of our own needs naming.
@@ -20,3 +30,7 @@ updates:
     assignees:
       - "CodyCBakerPhD"
     labels: []
+    groups:
+      actions:
+        patterns:
+          - "*"

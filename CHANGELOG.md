@@ -97,6 +97,7 @@
 - Fixed the scheduled checks' alert mail, which had not been sent since May because its sender was not an address, and stopped the weekly check from mailing about the build's routine bundle-size notice. ([#330](https://github.com/dandi/usage-page/pull/330))
 - Shared the CI jobs' set-up steps, the scheduled workflows' mail step and the local Playwright suites' configuration, which had been copied from one to the next. ([#326](https://github.com/dandi/usage-page/pull/326))
 - Merged the two sets of rules that styled the sortable tables, and dropped a map setting that Plotly does not read. ([#326](https://github.com/dandi/usage-page/pull/326))
+- Set Dependabot to bundle its updates into one pull request for packages and one for GitHub Actions, keeping Plotly's apart because it draws every chart. ([#332](https://github.com/dandi/usage-page/pull/332))
 - Gave the page's settings one table that both the URL and the controls are read through, typed its closed sets of choices, and moved the map geometry and plot building out of `src/plots.ts` into tested modules. ([#323](https://github.com/dandi/usage-page/pull/323))
 - Moved the build scripts from `src/scripts/` to `scripts/`, so that changing one no longer counts as a change to the page. ([#323](https://github.com/dandi/usage-page/pull/323))
 - Combined Dependabot's seven open updates, among them Storybook 11, jsdom 31, Chromatic 19 and two GitHub Actions, moving `storybook` and `vitest` along with the packages that need them. ([#325](https://github.com/dandi/usage-page/pull/325))
