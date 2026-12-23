@@ -93,7 +93,6 @@
 ### 🏠 Internal
 
 - Removed the dead code, styles and configuration the code quality review found, and made the type check reject unused names. ([#314](https://github.com/dandi/usage-page/pull/314))
-- Gave the code repeated across the page's control handlers, usage tables and maps one home each, as the code quality review proposed. ([#314](https://github.com/dandi/usage-page/pull/314))
 - Corrected the British spellings and outdated prose the review found, had codespell enforce American spelling, and merged this section's repeated headings. ([#314](https://github.com/dandi/usage-page/pull/314))
 - Auto-accepted Chromatic builds only from the default branch itself, not a tag of the same name, and named a missing Chromatic project token plainly instead of failing with the CLI's invalid-options error. ([#310](https://github.com/dandi/usage-page/pull/310))
 - Uploaded this repository's own Chromatic builds from the run that built them, so a failed upload shows on its pull request, and left `chromatic-publish.yml` only a fork's or Dependabot's. ([#309](https://github.com/dandi/usage-page/pull/309))

@@ -28,22 +28,21 @@ export interface RegionInfo {
     subdivisions: Record<string, Record<string, SubdivisionInfo>>;
 }
 
-/** A region key, resolved.  `label` is what to show a reader, e.g. "Massachusetts, United States". */
-export type ParsedRegion =
-    | { kind: "cloud"; provider: string; label: string }
-    /** `country_code` is the ISO 3166-1 alpha-2 code, here and for a subdivision. */
-    | { kind: "country"; country_code: string; label: string }
-    | {
-          kind: "subdivision";
-          country_code: string;
-          /** English name of the subdivision, falling back to its code when unnamed. */
-          subdivision_name: string;
-          /** Name of the GADM boundary the subdivision sits in, where one is known. */
-          gadm_name?: string;
-          label: string;
-      }
-    /** Traffic with no location, such as "VPN", labeled by its key. */
-    | { kind: "other"; label: string };
+export type RegionKind = "cloud" | "subdivision" | "country" | "other";
+
+export interface ParsedRegion {
+    kind: RegionKind;
+    /** "AWS" or "GCP", for a cloud region. */
+    provider?: string;
+    /** ISO 3166-1 alpha-2 code, for a place. */
+    country_code?: string;
+    /** English name of the subdivision, falling back to its code when unnamed. */
+    subdivision_name?: string;
+    /** Name of the GADM boundary the subdivision sits in, where one is known. */
+    gadm_name?: string;
+    /** What to show a reader, e.g. "Massachusetts, United States". */
+    label: string;
+}
 
 const CLOUD_PROVIDERS = ["AWS", "GCP"];
 

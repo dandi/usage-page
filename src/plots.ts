@@ -20,8 +20,6 @@ import {
     histogram_plot_title,
 } from "./utils.js";
 import {
-    PLOTLY_DEFAULT_MARGIN_PX,
-    type TableColumn,
     make_cumulative,
     fetchWithRetry,
     apply_view_mode,
@@ -223,7 +221,10 @@ function toggleTheme() {
     const selector = document.getElementById('dandiset_selector') as HTMLSelectElement | null;
     if (selector) {
         const id = selector.value;
-        load_all_sections(id);
+        load_over_time_plot(id);
+        load_histogram(id);
+        load_cloud_histograms(id);
+        load_geographic_heatmap(id);
     }
 }
 
@@ -699,27 +700,6 @@ function apply_ignore_testing_visibility() {
     container.style.display = is_archive ? "" : "none";
 }
 
-/** Pushes `params` onto the browser's history as the page's query string. */
-function push_url_params(params: URLSearchParams): void {
-    const query = params.toString();
-    window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
-}
-
-/** The Dandiset selector's current value, or "" while it has none. */
-function selected_dandiset_id(): string {
-    return (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
-}
-
-/** Redraws every section for a selection, returning one promise per section. */
-function load_all_sections(dandiset_id: string): Promise<void>[] {
-    return [
-        load_over_time_plot(dandiset_id),
-        load_histogram(dandiset_id),
-        load_cloud_histograms(dandiset_id),
-        load_geographic_heatmap(dandiset_id),
-    ];
-}
-
 /**
  * Wires up open/close behavior for a settings panel (gear wheel).
  * Clicking the button toggles the panel; clicking outside or pressing Escape
@@ -772,9 +752,18 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "log", String(USE_LOG_SCALE), "false");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            load_all_sections(selected_dandiset_id());
+            // Get the current dandiset ID
+            const dandiset_selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+            const selected_dandiset = dandiset_selector?.value ?? "";
+
+            // Reload plots with the current dandiset ID
+            load_over_time_plot(selected_dandiset);
+            load_histogram(selected_dandiset);
+            load_cloud_histograms(selected_dandiset);
+            load_geographic_heatmap(selected_dandiset);
         });
     }
 
@@ -786,9 +775,10 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "grid", String(SHOW_GRID_LINES), "true");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            const selected_dandiset = selected_dandiset_id();
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
             load_over_time_plot(selected_dandiset);
             load_histogram(selected_dandiset);
         });
@@ -801,10 +791,24 @@ window.addEventListener("load", () => {
             USE_CUMULATIVE = (cumulativeCheckbox as HTMLInputElement).checked;
 
             const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "cumulative", String(USE_CUMULATIVE), "false");
-            push_url_params(params);
+            if ((cumulativeCheckbox as HTMLInputElement).checked) {
+                params.set("cumulative", "true");
+            } else {
+                params.delete("cumulative");
+            }
+            const query = params.toString();
+            const newUrl = window.location.pathname + (query ? "?" + query : "");
+            window.history.pushState({}, "", newUrl);
 
-            load_all_sections(selected_dandiset_id());
+            // Get the current dandiset ID
+            const dandiset_selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+            const selected_dandiset = dandiset_selector?.value ?? "";
+
+            // Reload plots with the current dandiset ID
+            load_over_time_plot(selected_dandiset);
+            load_histogram(selected_dandiset);
+            load_cloud_histograms(selected_dandiset);
+            load_geographic_heatmap(selected_dandiset);
         });
     }
 
@@ -816,9 +820,11 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "ot_plot_type", (otPlotTypeSelect as HTMLSelectElement).value, "bar");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            load_over_time_plot(selected_dandiset_id());
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            load_over_time_plot(selected_dandiset);
         });
     }
 
@@ -830,9 +836,11 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "stacked", String(USE_STACKED), "true");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            load_over_time_plot(selected_dandiset_id());
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            load_over_time_plot(selected_dandiset);
         });
     }
 
@@ -844,9 +852,11 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "hist_plot_type", (histPlotTypeSelect as HTMLSelectElement).value, "bar");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            load_histogram(selected_dandiset_id());
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            load_histogram(selected_dandiset);
         });
     }
 
@@ -858,11 +868,19 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "prefix", (prefix_selector as HTMLSelectElement).value, "decimal");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            const selected_dandiset = selected_dandiset_id();
+            // Get the current dandiset ID
+            const dandiset_selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+            const selected_dandiset = dandiset_selector?.value ?? "";
+
+            // Reload plots with the current dandiset ID
             update_totals(selected_dandiset);
-            load_all_sections(selected_dandiset);
+            load_over_time_plot(selected_dandiset);
+            load_histogram(selected_dandiset);
+            load_cloud_histograms(selected_dandiset);
+            load_geographic_heatmap(selected_dandiset);
         });
     }
 
@@ -874,7 +892,8 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "over_time", (radio as HTMLInputElement).value, "plot");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
             apply_view_mode("over_time_plot", "over_time_table", USE_OVER_TIME_TABLE);
             resize_plot("over_time_plot");
@@ -891,9 +910,11 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "ot_metric", OVER_TIME_METRIC, "bytes");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            load_over_time_plot(selected_dandiset_id());
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            load_over_time_plot(selected_dandiset);
         });
     }
 
@@ -905,7 +926,8 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "histogram", (radio as HTMLInputElement).value, "plot");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
             apply_view_mode("histogram_plot", "histogram_table", USE_HISTOGRAM_TABLE);
             resize_plot("histogram_plot");
@@ -921,9 +943,11 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "hist_metric", HISTOGRAM_METRIC, default_histogram_metric(histogram_shows_dandisets()));
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            load_histogram(selected_dandiset_id());
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            load_histogram(selected_dandiset);
         });
     }
 
@@ -935,9 +959,11 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "ignore_testing", String(IGNORE_TESTING_DANDISETS), "true");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            load_histogram(selected_dandiset_id());
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            load_histogram(selected_dandiset);
         });
     }
 
@@ -949,9 +975,11 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "aggregation", TIME_AGGREGATION, "daily");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            load_over_time_plot(selected_dandiset_id());
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            load_over_time_plot(selected_dandiset);
         });
     });
 
@@ -963,13 +991,15 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "map", GEO_VIEW, "regions");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
             apply_geo_view_mode(GEO_VIEW);
 
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
             // Re-render the map only when a map mode is selected
             if (GEO_VIEW === "regions" || GEO_VIEW === "points") {
-                load_geographic_heatmap(selected_dandiset_id());
+                load_geographic_heatmap(selected_dandiset);
             }
         });
     });
@@ -981,9 +1011,11 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "resolution", GEO_RESOLUTION, "countries");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            if (GEO_VIEW === "regions") load_geographic_heatmap(selected_dandiset_id());
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            if (GEO_VIEW === "regions") load_geographic_heatmap(selected_dandiset);
         });
     });
 
@@ -999,9 +1031,11 @@ window.addEventListener("load", () => {
             setUrlParam(params, "group_by", OVER_TIME_GROUP_BY, "none");
             setUrlParam(params, "aggregation", TIME_AGGREGATION, "daily");
             setUrlParam(params, "ot_metric", OVER_TIME_METRIC, "bytes");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
-            load_over_time_plot(selected_dandiset_id());
+            const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+            load_over_time_plot(selected_dandiset);
         });
     }
 
@@ -1015,10 +1049,12 @@ window.addEventListener("load", () => {
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "top_n", String(TOP_N_DANDISETS), "8");
-            push_url_params(params);
+            const query = params.toString();
+            window.history.pushState({}, "", window.location.pathname + (query ? "?" + query : ""));
 
             if (OVER_TIME_GROUP_BY === "dandisets") {
-                load_over_time_plot(selected_dandiset_id());
+                const selected_dandiset = (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+                load_over_time_plot(selected_dandiset);
             }
         });
     }
@@ -1040,36 +1076,18 @@ function resize_plot(plot_id: string): void {
     }
 }
 
-/** What this page calls on, or keeps on, MapLibre's own map. */
-interface MapLibreMap {
-    setMinZoom(zoom: number): void;
-    getStyle(): { layers: Array<{ id: string; type: string }> };
-    queryRenderedFeatures(
-        point: unknown,
-        options: { layers: string[] }
-    ): Array<{ id?: string | number; properties?: { id?: string | number } }>;
-    on(type: "mousemove", listener: (event: { point: unknown; originalEvent: MouseEvent }) => void): void;
-    on(type: string, listener: () => void): void;
-    __hover_label_attached?: boolean;
-}
-
-/**
- * The MapLibre map a Plotly map plot is drawn with, or undefined where none is
- * drawn.  Plotly keeps it outside its public interface, so this is the one
- * place that knows where.
- */
-function maplibre_map(plot_element: HTMLElement | null): MapLibreMap | undefined {
-    return (plot_element as any)?._fullLayout?.map?._subplot?.map;
-}
-
 function resizePlots() {
     const plotIds = ["over_time_plot", "histogram_plot", "geography_heatmap"];
     plotIds.forEach(resize_plot);
 
     // Update min zoom for the choroplethmap based on new width
-    const mapEl = document.getElementById("geography_heatmap");
-    if (mapEl && GEO_VIEW === "regions") {
-        maplibre_map(mapEl)?.setMinZoom(default_choropleth_view(mapEl.offsetWidth).min_zoom);
+    const mapEl = document.getElementById("geography_heatmap") as Plotly.PlotlyHTMLElement | null;
+    if (mapEl && GEO_VIEW === "regions" && (mapEl as any)._fullLayout && (mapEl as any)._fullLayout.map && (mapEl as any)._fullLayout.map._subplot) {
+        const minZoom = default_choropleth_view(mapEl.offsetWidth).min_zoom;
+        const map = (mapEl as any)._fullLayout.map._subplot.map;
+        if (map && map.setMinZoom) {
+            map.setMinZoom(minZoom);
+        }
     }
 }
 
@@ -1202,7 +1220,12 @@ Promise.all([
             apply_histogram_metric_visibility();
             update_dandiset_data_link(id);
             update_totals(id);
-            return load_all_sections(id);
+            return [
+                load_over_time_plot(id),
+                load_histogram(id),
+                load_cloud_histograms(id),
+                load_geographic_heatmap(id),
+            ];
         };
 
         // Check URL for a dandiset parameter and load initial plots
@@ -1215,7 +1238,7 @@ Promise.all([
         // the wrong scroll position.  Use allSettled so the scroll still happens even
         // if one or more plots fail to load.
         if (initialHash) {
-            Promise.allSettled(initialPromises).then(() => {
+            Promise.allSettled(initialPromises.map(p => (p instanceof Promise ? p : Promise.resolve()))).then(() => {
                 const target = document.querySelector(initialHash);
                 if (target) target.scrollIntoView({ behavior: "instant" });
             });
@@ -1236,7 +1259,9 @@ Promise.all([
                 params.set("dandiset", id);
             }
             setUrlParam(params, "hist_metric", HISTOGRAM_METRIC, default_histogram_metric(id === "archive"));
-            push_url_params(params);
+            const query = params.toString();
+            const newUrl = window.location.pathname + (query ? "?" + query : "");
+            window.history.pushState({}, "", newUrl);
         });
 
         // Handle browser back/forward navigation
@@ -1514,16 +1539,6 @@ function build_over_time_layout(dates: string[], peak_value: number): Partial<Pl
     return layout;
 }
 
-const count_format = (n: number) => n.toLocaleString();
-
-// The columns every table of usage ends with, in their display order.
-const USAGE_COLUMNS: TableColumn[] = [
-    { label: "Bytes", key: "bytes", numeric: true },
-    { label: "Views", key: "views", numeric: true, format_fn: count_format },
-    { label: "Downloads", key: "downloads", numeric: true, format_fn: count_format },
-    { label: "Requests", key: "requests", numeric: true, format_fn: count_format },
-];
-
 // Function to fetch and render the over time for a given Dandiset ID
 function load_over_time_plot(dandiset_id: string): Promise<void> {
     const plot_element_id = "over_time_plot";
@@ -1651,6 +1666,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 const date_col_labels: Record<string, string> = {
                     weekly: "Week of", monthly: "Month", yearly: "Year",
                 };
+                const count_format = (n: number) => n.toLocaleString();
                 if (archive_data) {
                     const agg_req = aggregate_by_timebin(archive_data.dates, archive_data.requests, effective_aggregation);
                     const agg_dl = aggregate_by_timebin(archive_data.dates, archive_data.downloads, effective_aggregation);
@@ -1667,7 +1683,10 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     }));
                     render_sortable_table("over_time_table", per_bin_titles[effective_aggregation], [
                         { label: date_col_labels[effective_aggregation], key: "date", numeric: false },
-                        ...USAGE_COLUMNS,
+                        { label: "Bytes", key: "bytes", numeric: true },
+                        { label: "Views", key: "views", numeric: true, format_fn: count_format },
+                        { label: "Downloads", key: "downloads", numeric: true, format_fn: count_format },
+                        { label: "Requests", key: "requests", numeric: true, format_fn: count_format },
                     ], combined, format_bytes, tsv_url);
                 } else {
                     const combined = agg_total.dates.map((date, i) => ({ date, bytes: agg_total.bytes_sent[i] }));
@@ -1866,6 +1885,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     daily: "Date", weekly: "Week of", monthly: "Month", yearly: "Year",
                 };
                 if (archive_data && archive_agg) {
+                    const count_format = (n: number) => n.toLocaleString();
                     const combined_days = archive_agg.dates.map((date, i) => ({
                         date,
                         bytes: archive_agg!.bytes_sent[i],
@@ -1875,7 +1895,10 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     }));
                     render_sortable_table("over_time_table", per_bin_titles[TIME_AGGREGATION], [
                         { label: date_col_labels[TIME_AGGREGATION], key: "date",  numeric: false },
-                        ...USAGE_COLUMNS,
+                        { label: "Bytes", key: "bytes", numeric: true },
+                        { label: "Views", key: "views", numeric: true, format_fn: count_format },
+                        { label: "Downloads", key: "downloads", numeric: true, format_fn: count_format },
+                        { label: "Requests", key: "requests", numeric: true, format_fn: count_format },
                     ], combined_days, format_bytes, archive_tsv_url);
                 }
 
@@ -1976,10 +1999,14 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 monthly: "Month",
                 yearly:  "Year",
             };
+            const count_format = (n: number) => n.toLocaleString();
             const combined_days = dates.map((date, i) => ({ date, bytes: bytes_sent[i], requests: requests[i], downloads: downloads[i], views: views[i] }));
             render_sortable_table("over_time_table", per_bin_titles[TIME_AGGREGATION], [
                 { label: date_col_labels[TIME_AGGREGATION], key: "date",  numeric: false },
-                ...USAGE_COLUMNS,
+                { label: "Bytes", key: "bytes", numeric: true },
+                { label: "Views", key: "views", numeric: true, format_fn: count_format },
+                { label: "Downloads", key: "downloads", numeric: true, format_fn: count_format },
+                { label: "Requests", key: "requests", numeric: true, format_fn: count_format },
             ], combined_days, format_bytes, by_day_summary_tsv_url);
 
             apply_view_mode(plot_element_id, "over_time_table", USE_OVER_TIME_TABLE);
@@ -1994,7 +2021,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 }
 
 // Function to fetch and render histogram over asset or Dandiset IDs
-function load_histogram(dandiset_id: string): Promise<void> {
+function load_histogram(dandiset_id: string): Promise<void> | string {
     const controls_el = document.getElementById("histogram");
     const plot_element = document.getElementById("histogram_plot");
     const section_el = (plot_element && plot_element.closest('.view-section')) as HTMLElement | null;
@@ -2009,7 +2036,7 @@ function load_histogram(dandiset_id: string): Promise<void> {
             section_el.style.minHeight = "";
             section_el.style.display = "none";
         }
-        return Promise.resolve();
+        return "";
     }
 
     if (controls_el) controls_el.style.display = "";
@@ -2134,6 +2161,7 @@ function load_dandiset_histogram(): Promise<void> {
         set_plot_source_url(plot_element_id, ALL_DANDISET_TOTALS_URL);
 
         // Render table view (sortable by column header click; default: bytes descending)
+        const count_format = (n: number) => n.toLocaleString();
         // The content columns are unknown for Dandisets missing from the
         // content derivatives, and show "--" there rather than "NaN".
         const optional_count_format = (n: number) => (isFinite(n) ? count_format(n) : "--");
@@ -2250,9 +2278,13 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
             set_plot_source_url(plot_element_id, by_asset_summary_tsv_url);
 
             // Render table view (sortable by column header click; default: bytes descending)
+            const count_format = (n: number) => n.toLocaleString();
             render_sortable_table("histogram_table", "Usage per asset", [
                 { label: "Asset", key: "name", numeric: false },
-                ...USAGE_COLUMNS,
+                { label: "Bytes", key: "bytes", numeric: true },
+                { label: "Views", key: "views", numeric: true, format_fn: count_format },
+                { label: "Downloads", key: "downloads", numeric: true, format_fn: count_format },
+                { label: "Requests", key: "requests", numeric: true, format_fn: count_format },
             ], combined, format_bytes, by_asset_summary_tsv_url);
 
             apply_view_mode(plot_element_id, "histogram_table", USE_HISTOGRAM_TABLE);
@@ -2311,10 +2343,14 @@ function load_cloud_histogram(dandiset_id: string, provider: "AWS" | "GCP", elem
             }
 
             const total_bytes = subregion_data.reduce((acc, item) => acc + item.bytes, 0);
+            const count_format = (n: number) => n.toLocaleString();
 
             render_sortable_table(element_id, `${format_bytes(total_bytes)} sent to ${provider} data centers`, [
                 { label: `${provider} Region`, key: "name", numeric: false },
-                ...USAGE_COLUMNS,
+                { label: "Bytes", key: "bytes", numeric: true },
+                { label: "Views", key: "views", numeric: true, format_fn: count_format },
+                { label: "Downloads", key: "downloads", numeric: true, format_fn: count_format },
+                { label: "Requests", key: "requests", numeric: true, format_fn: count_format },
             ], subregion_data, format_bytes, by_region_summary_tsv_url);
         })
         .catch((error) => {
@@ -2324,11 +2360,11 @@ function load_cloud_histogram(dandiset_id: string, provider: "AWS" | "GCP", elem
 }
 
 // Function to fetch and render the per-provider cloud region tables (AWS and GCP)
-function load_cloud_histograms(dandiset_id: string): Promise<void> {
+function load_cloud_histograms(dandiset_id: string): Promise<void[]> {
     return Promise.all([
         load_cloud_histogram(dandiset_id, "AWS", "aws_histogram"),
         load_cloud_histogram(dandiset_id, "GCP", "gcp_histogram"),
-    ]).then(() => undefined);
+    ]);
 }
 
 // Load the generated region table (cached after first load).  A failure here is
@@ -2408,8 +2444,8 @@ const COUNTRY_REMAPPING = {
 function match_region_to_feature(region: string, lookup: Record<string, number>, country_lookup: Record<string, Array<[string, number]>>): number {
     const parsed = parse_region(region);
     if (parsed.kind !== "subdivision") return -1;
-    let country_code = parsed.country_code;
-    let subdivision_name = parsed.subdivision_name;
+    let country_code = parsed.country_code as string;
+    let subdivision_name = parsed.subdivision_name as string;
 
     // An ISO 3166-2 code whose boundary the generated table already knows needs
     // no matching by name: the two datasets were reconciled by coordinate when
@@ -2501,9 +2537,13 @@ function load_top_regions_table(by_region_summary_tsv_url: string): Promise<void
                 return;
             }
 
+            const count_format = (n: number) => n.toLocaleString();
             render_sortable_table("top_regions_table", "Usage per region", [
                 { label: "Region", key: "region", numeric: false },
-                ...USAGE_COLUMNS,
+                { label: "Bytes", key: "bytes", numeric: true },
+                { label: "Views", key: "views", numeric: true, format_fn: count_format },
+                { label: "Downloads", key: "downloads", numeric: true, format_fn: count_format },
+                { label: "Requests", key: "requests", numeric: true, format_fn: count_format },
             ], regions, format_bytes, by_region_summary_tsv_url);
         })
         .catch(() => {
@@ -2513,7 +2553,7 @@ function load_top_regions_table(by_region_summary_tsv_url: string): Promise<void
 }
 
 // Function to fetch and render heatmap over geography
-function load_geographic_heatmap(dandiset_id: string): Promise<void> {
+function load_geographic_heatmap(dandiset_id: string): Promise<void | void[] | [void, void]> {
     const plot_element_id = "geography_heatmap";
     const by_region_summary_tsv_url = `${BASE_TSV_URL}/${dandiset_id}/by_region.tsv`;
 
@@ -2534,7 +2574,7 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
         return Promise.all([
             topRegionsPromise,
             load_geographic_choropleth(plot_element_id, by_region_summary_tsv_url),
-        ]).then(() => undefined);
+        ]);
     }
 
     // Table / AWS / GCP view: tables already populated above, nothing more to render
@@ -2661,7 +2701,7 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
             }
         });
 
-    return Promise.all([topRegionsPromise, pointsPromise]).then(() => undefined);
+    return Promise.all([topRegionsPromise, pointsPromise]);
 }
 
 // Land and the borders between countries, worked out of WORLD_TOPOLOGY the
@@ -2781,13 +2821,11 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
             const rows_by_country = new Map<string, string[][]>();
             data.forEach((row) => {
                 const parsed = parse_region(row[0]);
+                const country_code = parsed.country_code;
                 // Cloud regions and the placeless keys have no country to paint.
-                if (parsed.kind !== "country" && parsed.kind !== "subdivision") return;
-                const { country_code } = parsed;
-                // GADM files Hong Kong and Macau under China rather than as countries.
-                const painted_as = country_code in COUNTRY_REMAPPING
-                    ? COUNTRY_REMAPPING[country_code as keyof typeof COUNTRY_REMAPPING][0]
-                    : country_code;
+                if (!country_code) return;
+                // GADM files these under China rather than as countries.
+                const painted_as = country_code === "HK" || country_code === "MO" ? "CN" : country_code;
                 const rows = rows_by_country.get(painted_as) ?? [];
                 rows.push(row);
                 rows_by_country.set(painted_as, rows);
@@ -2966,9 +3004,10 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
             // The map is drawn inside those margins, so it is narrower than
             // the element holding it, and it is the map the default view has
             // to fit the world across.
+            const PLOTLY_DEFAULT_SIDE_MARGIN_PX = 80;
             const default_view = default_choropleth_view(
                 mapWidth,
-                mapWidth - (is_narrow_map ? narrow_map_margin.l : PLOTLY_DEFAULT_MARGIN_PX.side) - PLOTLY_DEFAULT_MARGIN_PX.side,
+                mapWidth - (is_narrow_map ? narrow_map_margin.l : PLOTLY_DEFAULT_SIDE_MARGIN_PX) - PLOTLY_DEFAULT_SIDE_MARGIN_PX,
             );
 
         const layout = applyTheme({
@@ -3010,7 +3049,11 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
         // unhandled.
         return Plotly.newPlot(plot_element_id, plot_info as Plotly.Data[], layout, PLOTLY_CONFIG).then(() => {
             set_plot_source_url(plot_element_id, by_region_summary_tsv_url);
-            maplibre_map(document.getElementById(plot_element_id))?.setMinZoom(default_view.min_zoom);
+            const el = document.getElementById(plot_element_id);
+            if (el && (el as any)._fullLayout && (el as any)._fullLayout.map && (el as any)._fullLayout.map._subplot) {
+                const map = (el as any)._fullLayout.map._subplot.map;
+                if (map && map.setMinZoom) map.setMinZoom(default_view.min_zoom);
+            }
             attach_map_hover_label(plot_element_id, hover_text_by_id);
         });
     })
@@ -3044,7 +3087,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
  */
 function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<string, string>) {
     const plot_element = document.getElementById(plot_element_id) as HTMLElement | null;
-    const map = maplibre_map(plot_element);
+    const map = (plot_element as any)?._fullLayout?.map?._subplot?.map;
     if (!plot_element || !map) return;
 
     // The texts are the one thing a redraw changes, so they are handed over
@@ -3083,10 +3126,10 @@ function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<s
     const region_layers = () =>
         map
             .getStyle()
-            .layers.filter((layer) => layer.type === "fill" && layer.id.includes("plotly-trace-layer"))
-            .map((layer) => layer.id);
+            .layers.filter((layer: any) => layer.type === "fill" && layer.id.includes("plotly-trace-layer"))
+            .map((layer: any) => layer.id);
 
-    map.on("mousemove", (event) => {
+    map.on("mousemove", (event: any) => {
         const layers = region_layers();
         const under_pointer = layers.length > 0 ? map.queryRenderedFeatures(event.point, { layers }) : [];
         const id = under_pointer[0]?.id ?? under_pointer[0]?.properties?.id;

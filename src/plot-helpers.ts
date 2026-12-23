@@ -218,13 +218,12 @@ const WORLD_VIEW_WIDTH_PX = 1024;
 
 /**
  * The margins Plotly leaves around a plot by default, which the map is drawn
- * inside.  `side` is that of each side rather than of the two together.  Used
+ * inside: 80 px to each side, and 100 px above the plot and 80 below it.  Used
  * to work out the shape of the drawn map from the size of its container, which
  * is the only one of the two known before the map is drawn.
  */
-export const PLOTLY_DEFAULT_MARGIN_PX = { side: 80, top: 100, bottom: 80 } as const;
-const PLOTLY_HORIZONTAL_MARGIN_PX = 2 * PLOTLY_DEFAULT_MARGIN_PX.side;
-const PLOTLY_VERTICAL_MARGIN_PX = PLOTLY_DEFAULT_MARGIN_PX.top + PLOTLY_DEFAULT_MARGIN_PX.bottom;
+const PLOTLY_HORIZONTAL_MARGIN_PX = 160;
+const PLOTLY_VERTICAL_MARGIN_PX = 180;
 
 /** The fraction of the world's 360° of longitude a map of this width opens on. */
 function default_view_longitude_fraction(map_width_px: number): number {
@@ -496,7 +495,7 @@ export function derive_data_source_urls(raw_url: string): { raw: string; file: s
 
 // ── Table download ────────────────────────────────────────────────────────────
 
-export interface TableColumn {
+interface TableColumn {
     label: string;
     key: string;
     numeric: boolean;
@@ -672,9 +671,11 @@ export function render_sortable_table(
         sorted.forEach((row) => {
             html += "<tr>";
             columns.forEach((col) => {
-                let val = table_cell_text(col, row, format_fn);
-                if (!col.numeric) {
-                    val = escape_html(val);
+                let val;
+                if (col.numeric) {
+                    val = (col.format_fn ?? format_fn)(row[col.key] as number);
+                } else {
+                    val = escape_html(String(row[col.key] ?? ""));
                     // Only link cells that have text to click and a well-formed
                     // http(s) target, so an empty cell never becomes an
                     // invisible link and no other URL scheme can be injected.
