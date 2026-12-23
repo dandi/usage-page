@@ -93,6 +93,7 @@
 
 ### 🏠 Internal
 
+- Combined Dependabot's seven open updates, among them Storybook 11, jsdom 31, Chromatic 19 and two GitHub Actions, moving `storybook` and `vitest` along with the packages that need them. ([#325](https://github.com/dandi/usage-page/pull/325))
 - Downloaded the region summary once per redraw instead of four times, and merged the repeated table parsing, trace styling, byte units and request checks the code quality review found. ([#321](https://github.com/dandi/usage-page/pull/321))
 - Removed the dead code, styles and configuration the code quality review found, and made the type check reject unused names. ([#314](https://github.com/dandi/usage-page/pull/314))
 - Gave the code repeated across the page's control handlers, usage tables and maps one home each, as the code quality review proposed. ([#314](https://github.com/dandi/usage-page/pull/314))
