@@ -27,17 +27,56 @@ export function color_with_alpha(color: string, alpha: number): string {
     return color;
 }
 
+/** One row of a usage table: what it is keyed by, and its four counts. */
+export interface UsageRow {
+    /** A date, an asset path or a region, depending on the table. */
+    key: string;
+    bytes: number;
+    requests: number;
+    downloads: number;
+    views: number;
+}
+
+/**
+ * Parses the layout `by_day.tsv`, `by_asset.tsv` and `by_region.tsv` share: a
+ * key, bytes, requests, downloads and views.  Returns no rows for a table with
+ * no data.  A missing count is 0 and a malformed one NaN; what to make of
+ * either an empty table or a NaN is left to the caller.
+ */
+export function parse_usage_tsv(text: string): UsageRow[] {
+    return text
+        .split("\n")
+        .filter((row) => row.trim() !== "")
+        .slice(1)
+        .map((row) => row.split("\t"))
+        .map((cells) => ({
+            key: cells[0],
+            bytes: parseInt(cells[1], 10),
+            requests: parseInt(cells[2] || "0", 10),
+            downloads: parseInt(cells[3] || "0", 10),
+            views: parseInt(cells[4] || "0", 10),
+        }));
+}
+
 export function parse_by_day_tsv(text: string): { dates: string[]; bytes: number[]; requests: number[]; downloads: number[]; views: number[] } {
-    const rows = text.split("\n").filter((row) => row.trim() !== "");
-    if (rows.length < 2) throw new Error("TSV file does not contain enough data.");
-    const raw_data = rows.slice(1).map((row) => row.split("\t"));
+    const rows = parse_usage_tsv(text);
+    if (rows.length === 0) throw new Error("TSV file does not contain enough data.");
     return {
-        dates: raw_data.map((row) => row[0]),
-        bytes: raw_data.map((row) => parseInt(row[1], 10)),
-        requests: raw_data.map((row) => parseInt(row[2] || "0", 10)),
-        downloads: raw_data.map((row) => parseInt(row[3] || "0", 10)),
-        views: raw_data.map((row) => parseInt(row[4] || "0", 10)),
+        dates: rows.map((row) => row.key),
+        bytes: rows.map((row) => row.bytes),
+        requests: rows.map((row) => row.requests),
+        downloads: rows.map((row) => row.downloads),
+        views: rows.map((row) => row.views),
     };
+}
+
+/** Every day from `first` to `last`, both included, as "YYYY-MM-DD" in UTC. */
+export function days_between(first: Date, last: Date): string[] {
+    const days: string[] = [];
+    for (let day = new Date(first); day <= last; day.setUTCDate(day.getUTCDate() + 1)) {
+        days.push(day.toISOString().slice(0, 10));
+    }
+    return days;
 }
 
 export function parse_by_asset_type_per_week_tsv(text: string): { dates: string[]; asset_types: string[]; series_map: Map<string, number[]> } {
@@ -112,13 +151,15 @@ export function undetermined_bytes_per_week(
     );
 }
 
+/** The units of bytes, each 1000 (or, for the binary ones, 1024) times the one before. */
+export const DECIMAL_BYTE_UNITS = ["Bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
+export const BINARY_BYTE_UNITS = ["Bytes", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB", "ZiB", "YiB"];
+
 export function format_bytes(bytes: number, decimals = 2, use_binary = false): string {
     if (bytes === 0) return "0 Bytes";
 
     const k = use_binary ? 1024 : 1000;
-    const sizes = use_binary
-        ? ["Bytes", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB", "ZiB", "YiB"]
-        : ["Bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
+    const sizes = use_binary ? BINARY_BYTE_UNITS : DECIMAL_BYTE_UNITS;
     const i = Math.floor(Math.log(bytes) / Math.log(k));
 
     const reduced = parseFloat((bytes / Math.pow(k, i)).toFixed(decimals));
@@ -316,9 +357,7 @@ export function histogram_plot_title(metric: string, peak_value: number, subject
  */
 export function bytes_unit(bytes: number, use_binary = false): string {
     const k = use_binary ? 1024 : 1000;
-    const sizes = use_binary
-        ? ["Bytes", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB", "ZiB", "YiB"]
-        : ["Bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
+    const sizes = use_binary ? BINARY_BYTE_UNITS : DECIMAL_BYTE_UNITS;
     if (!isFinite(bytes) || bytes <= 0) return sizes[0];
     const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
     return sizes[i];

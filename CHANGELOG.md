@@ -93,6 +93,7 @@
 
 ### 🏠 Internal
 
+- Downloaded the region summary once per redraw instead of four times, and merged the repeated table parsing, trace styling, byte units and request checks the code quality review found. ([#321](https://github.com/dandi/usage-page/pull/321))
 - Removed the dead code, styles and configuration the code quality review found, and made the type check reject unused names. ([#314](https://github.com/dandi/usage-page/pull/314))
 - Gave the code repeated across the page's control handlers, usage tables and maps one home each, as the code quality review proposed. ([#314](https://github.com/dandi/usage-page/pull/314))
 - Corrected the British spellings and outdated prose the review found, had codespell enforce American spelling, and merged this section's repeated headings. ([#314](https://github.com/dandi/usage-page/pull/314))

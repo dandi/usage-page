@@ -3,6 +3,8 @@ import {
     setUrlParam,
     color_with_alpha,
     parse_by_day_tsv,
+    parse_usage_tsv,
+    days_between,
     parse_by_asset_type_per_week_tsv,
     aggregate_by_timebin,
     undetermined_bytes_per_week,
@@ -72,6 +74,44 @@ describe("color_with_alpha", () => {
     it("returns the original string for unrecognized formats", () => {
         expect(color_with_alpha("red", 0.5)).toBe("red");
         expect(color_with_alpha("hsl(0,100%,50%)", 0.5)).toBe("hsl(0,100%,50%)");
+    });
+});
+
+// ── parse_usage_tsv ──────────────────────────────────────────────────────────
+
+describe("parse_usage_tsv", () => {
+    const header = "region\tbytes_sent\tnumber_of_requests\tnumber_of_downloads\tnumber_of_views\n";
+
+    it("reads each row's key and counts, skipping blank lines", () => {
+        expect(parse_usage_tsv(header + "USA/CA\t10\t4\t3\t2\n\nVPN\t5\t1\t0\t0\n")).toEqual([
+            { key: "USA/CA", bytes: 10, requests: 4, downloads: 3, views: 2 },
+            { key: "VPN", bytes: 5, requests: 1, downloads: 0, views: 0 },
+        ]);
+    });
+
+    it("reads a missing count as zero and a malformed one as NaN", () => {
+        expect(parse_usage_tsv(header + "VPN\tmany\tfew\n")).toEqual([
+            { key: "VPN", bytes: NaN, requests: NaN, downloads: 0, views: 0 },
+        ]);
+    });
+
+    it("returns no rows for a table without data", () => {
+        expect(parse_usage_tsv("")).toEqual([]);
+        expect(parse_usage_tsv(header)).toEqual([]);
+    });
+});
+
+// ── days_between ─────────────────────────────────────────────────────────────
+
+describe("days_between", () => {
+    it("lists every day, both ends included, and leaves its arguments alone", () => {
+        const first = new Date("2024-02-28T00:00:00Z");
+        expect(days_between(first, new Date("2024-03-01T00:00:00Z"))).toEqual(["2024-02-28", "2024-02-29", "2024-03-01"]);
+        expect(first.toISOString()).toBe("2024-02-28T00:00:00.000Z");
+    });
+
+    it("returns nothing when the last day is before the first", () => {
+        expect(days_between(new Date("2024-03-02T00:00:00Z"), new Date("2024-03-01T00:00:00Z"))).toEqual([]);
     });
 });
 

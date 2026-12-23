@@ -3,6 +3,7 @@ import {
     after_each,
     before_each,
     by_id,
+    check,
     choose,
     draw_plot,
     fake_map,
@@ -678,7 +679,39 @@ describe("the geographic views", () => {
         expect(fetched("gadm_admin1_simplified.topojson")).toBe(1);
         expect(fetched("region_info.json")).toBe(1);
         expect(fetched("name_aliases.json")).toBe(1);
-        expect(fetched("/archive/by_region.tsv")).toBeGreaterThanOrEqual(2);
+        expect(fetched("/archive/by_region.tsv")).toBe(2);
+    });
+
+    it.each(["/", "/?map=points", "/?map=table"])(
+        "shares one request for the summary between the map and the tables at %s",
+        async (url) => {
+            await load_page({ url });
+            const requests = () => fetched_urls().filter((fetched) => fetched.endsWith("/archive/by_region.tsv")).length;
+            expect(requests()).toBe(1);
+            check("cumulative", true);
+            await settle();
+            expect(requests()).toBe(2);
+            expect(table_rows("aws_histogram")).not.toHaveLength(0);
+            expect(table_rows("top_regions_table")).not.toHaveLength(0);
+        }
+    );
+
+    it("marks the points map's legend from 1 KB to 1 TB", async () => {
+        await load_page({ url: "/?map=points" });
+        expect(last_plot("geography_heatmap").data[0].marker.colorbar).toMatchObject({
+            tickvals: [3, 6, 9, 12],
+            ticktext: ["1 KB", "1 MB", "1 GB", "1 TB"],
+        });
+    });
+
+    it("asks for the summary again after a request for it failed", async () => {
+        serve("/archive/by_region.tsv", not_found);
+        await load_page();
+        expect(by_id("aws_histogram").innerHTML).toBe("");
+        serve("/archive/by_region.tsv", EVERY_KIND_OF_REGION);
+        check("cumulative", true);
+        await settle();
+        expect(table_rows("aws_histogram")).toHaveLength(1);
     });
 });
 
