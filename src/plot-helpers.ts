@@ -446,9 +446,10 @@ export function apply_view_mode(plot_id: string, table_id: string, use_table: bo
  * Shows/hides the geography map and its paired table panels according to the
  * selected geo view mode.
  *
- * The resolution card rides along: only the region map is drawn from
- * boundaries, so the choice between countries and subdivisions means nothing
- * anywhere else.
+ * The resolution card stays where it is in every view, so that switching
+ * between them moves nothing, but is grayed out in all but one: only the region
+ * map is drawn from boundaries, so the choice between countries and
+ * subdivisions means nothing anywhere else.
  */
 export function apply_geo_view_mode(view: GeoView): void {
     const map_el   = document.getElementById("geography_heatmap");
@@ -456,7 +457,13 @@ export function apply_geo_view_mode(view: GeoView): void {
     const show_map = (view === "regions" || view === "points");
 
     const resolution_el = document.getElementById("geo_resolution_control");
-    if (resolution_el) resolution_el.style.display = view === "regions" ? "" : "none";
+    if (resolution_el) {
+        const applies = view === "regions";
+        resolution_el.title = applies ? "" : "Resolution applies to the Regions map only";
+        resolution_el.querySelectorAll("input").forEach((radio) => {
+            radio.disabled = !applies;
+        });
+    }
 
     const section_el = map_el?.closest<HTMLElement>('.view-section') ?? null;
     const outgoing_height = tallest_view_height([map_el, table_el]);

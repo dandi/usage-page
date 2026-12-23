@@ -790,6 +790,11 @@ input[type="number"]:focus {
     pointer-events: none;
 }
 
+/* The resolution card is disabled as a whole, so its label fades with it. */
+#geo_resolution_control:has(input:disabled) .radio-label {
+    opacity: 0.4;
+}
+
 /* The choropleth's hover label, drawn by the page rather than by Plotly so
    that it can be placed beside the pointer and kept inside the map; see
    attach_map_hover_label. */

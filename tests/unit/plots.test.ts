@@ -300,7 +300,7 @@ describe("URL state", () => {
         expect(by_id("histogram_plot").style.display).toBe("none");
         expect(by_id("histogram_metric_container").style.display).toBe("none");
         expect(by_id("geography_heatmap").style.display).toBe("none");
-        expect(by_id("geo_resolution_control").style.display).toBe("none");
+        expect(query<HTMLInputElement>("#geo_resolution_countries").disabled).toBe(true);
 
         // The plots were still drawn from that state, ready for a switch back
         const over_time = last_plot("over_time_plot");
