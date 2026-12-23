@@ -20,7 +20,10 @@ import {
     PER_DANDISET_METRIC_ORDER,
     histogram_metrics_for,
     default_histogram_metric,
-    validate_plot_metric,
+    is_scaled_metric,
+    one_of,
+    TIME_AGGREGATIONS,
+    TIME_BINS,
     format_metric_value,
     metric_unit_label,
     histogram_plot_title,
@@ -552,25 +555,34 @@ describe("plot metric definitions", () => {
     });
 });
 
-describe("validate_plot_metric", () => {
-    it("keeps a metric that is allowed", () => {
-        expect(validate_plot_metric("views", RAW_PLOT_METRICS)).toBe("views");
-        expect(validate_plot_metric("bytes_per_size", SCALED_PLOT_METRICS)).toBe("bytes_per_size");
+describe("is_scaled_metric", () => {
+    it("tells the scaled metrics from the raw ones", () => {
+        expect(SCALED_PLOT_METRICS.every(is_scaled_metric)).toBe(true);
+        expect([...RAW_PLOT_METRICS, "requests"].some(is_scaled_metric)).toBe(false);
+    });
+});
+
+describe("one_of", () => {
+    it("keeps a value that is allowed", () => {
+        expect(one_of("views", RAW_PLOT_METRICS, "bytes")).toBe("views");
+        expect(one_of("yearly", TIME_AGGREGATIONS, "daily")).toBe("yearly");
     });
 
-    it("falls back to bytes for a metric that is not allowed here", () => {
-        expect(validate_plot_metric("bytes_per_size", RAW_PLOT_METRICS)).toBe("bytes");
+    it("falls back for a value that is not allowed here", () => {
+        expect(one_of("bytes_per_size", RAW_PLOT_METRICS, "bytes")).toBe("bytes");
     });
 
-    it("falls back to bytes for unknown and missing values", () => {
-        expect(validate_plot_metric("nonsense", RAW_PLOT_METRICS)).toBe("bytes");
-        expect(validate_plot_metric(null, RAW_PLOT_METRICS)).toBe("bytes");
-        expect(validate_plot_metric("", RAW_PLOT_METRICS)).toBe("bytes");
+    it("falls back for unknown and missing values", () => {
+        for (const value of ["nonsense", null, ""]) {
+            expect(one_of(value, RAW_PLOT_METRICS, "bytes")).toBe("bytes");
+            expect(one_of(value, PER_DANDISET_METRIC_ORDER, "views_per_asset")).toBe("views_per_asset");
+        }
     });
+});
 
-    it("uses the given fallback instead of bytes when one is passed", () => {
-        expect(validate_plot_metric(null, PER_DANDISET_METRIC_ORDER, "views_per_asset")).toBe("views_per_asset");
-        expect(validate_plot_metric("nonsense", PER_DANDISET_METRIC_ORDER, "views_per_asset")).toBe("views_per_asset");
+describe("TIME_BINS", () => {
+    it("describes every time aggregation", () => {
+        expect(Object.keys(TIME_BINS)).toEqual([...TIME_AGGREGATIONS]);
     });
 });
 
@@ -646,10 +658,6 @@ describe("metric_unit_label", () => {
         for (const metric of SCALED_PLOT_METRICS) {
             expect(METRIC_LABELS[metric]).toContain(" / ");
         }
-    });
-
-    it("falls back to the metric name when it has no label", () => {
-        expect(metric_unit_label("unlabeled", 1)).toBe("unlabeled");
     });
 });
 

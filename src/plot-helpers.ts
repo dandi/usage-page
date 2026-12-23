@@ -5,7 +5,7 @@
  * live in plots.ts.
  */
 
-import { format_bytes as format_bytes_default } from "./utils.js";
+import { format_bytes as format_bytes_default, type GeoView } from "./utils.js";
 
 // ── HTML escaping ─────────────────────────────────────────────────────────────
 
@@ -459,13 +459,13 @@ export function apply_view_mode(plot_id: string, table_id: string, use_table: bo
 
 /**
  * Shows/hides the geography map and its paired table panels according to the
- * selected geo view mode ("regions" | "points" | "table" | "aws" | "gcp").
+ * selected geo view mode.
  *
  * The resolution card rides along: only the region map is drawn from
  * boundaries, so the choice between countries and subdivisions means nothing
  * anywhere else.
  */
-export function apply_geo_view_mode(view: string): void {
+export function apply_geo_view_mode(view: GeoView): void {
     const mapEl   = document.getElementById("geography_heatmap");
     const tableEl = document.getElementById("geo_table_section");
     const showMap = (view === "regions" || view === "points");

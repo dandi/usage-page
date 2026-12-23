@@ -14,7 +14,21 @@ import {
     SCALED_PLOT_METRICS,
     histogram_metrics_for,
     default_histogram_metric,
-    validate_plot_metric,
+    is_scaled_metric,
+    one_of,
+    GEO_RESOLUTIONS,
+    GEO_VIEWS,
+    OVER_TIME_GROUPINGS,
+    TIME_AGGREGATIONS,
+    TIME_BINS,
+    type GeoResolution,
+    type GeoView,
+    type Metric,
+    type OverTimeGrouping,
+    type PlotMetric,
+    type RawPlotMetric,
+    type TimeAggregation,
+    type UsageMetric,
     format_metric_value,
     metric_unit_label,
     histogram_plot_title,
@@ -365,7 +379,7 @@ function apply_histogram_metric_visibility() {
     if (container) container.style.display = USE_HISTOGRAM_TABLE ? "none" : "";
 
     const is_archive = histogram_shows_dandisets();
-    if (!is_archive && SCALED_PLOT_METRICS.includes(HISTOGRAM_METRIC)) {
+    if (!is_archive && is_scaled_metric(HISTOGRAM_METRIC)) {
         HISTOGRAM_METRIC = default_histogram_metric(false);
     }
 
@@ -496,18 +510,18 @@ let USE_OT_LINE_PLOT = false;
 let USE_HIST_LINE_PLOT = false;
 let USE_BINARY = false;
 let USE_STACKED = true;
-let GEO_VIEW = "regions";  // "regions" | "points" | "table" | "aws" | "gcp"
+let GEO_VIEW: GeoView = "regions";
 // How finely the region map divides the world.  Countries is the default
 // because it is the only granularity at which every located byte is drawn:
 // traffic that resolves no further than a country has no subdivision to be
 // painted in, and that is a sixth of the archive's bytes.
-let GEO_RESOLUTION = "countries";  // "countries" | "subdivisions"
-let TIME_AGGREGATION = "daily";  // "daily" | "weekly" | "monthly" | "yearly"
-let OVER_TIME_GROUP_BY = "none";  // "none" | "dandisets" | "asset_type"
+let GEO_RESOLUTION: GeoResolution = "countries";
+let TIME_AGGREGATION: TimeAggregation = "daily";
+let OVER_TIME_GROUP_BY: OverTimeGrouping = "none";
 // The metric each of the first two plots is drawn in.  The over-time plot has
 // the raw metrics only; the per-Dandiset histogram additionally offers the
 // scaled ones (see SCALED_PLOT_METRICS), which exist only for that selection.
-let OVER_TIME_METRIC = "bytes";  // "bytes" | "views" | "downloads"
+let OVER_TIME_METRIC: RawPlotMetric = "bytes";
 // Defaults to the first metric its dropdown offers for the archive-wide
 // selection the page opens on, and falls back to the first metric of whichever
 // selection is active thereafter (see default_histogram_metric).
@@ -529,7 +543,7 @@ const hover_metric = (label: string, value: number): string =>
     isNaN(value) ? "" : `<br>${label}: ${value.toLocaleString()}`;
 
 /** The metrics a hover label lists, in the order they follow the plotted one. */
-const HOVER_METRIC_ORDER = ["bytes", "views", "downloads", "requests"];
+const HOVER_METRIC_ORDER: readonly UsageMetric[] = ["bytes", "views", "downloads", "requests"];
 
 /** The maps' legend font, scaled to the window's width: 12px on a phone, up to 18px from 1440px wide. */
 function colorbar_font() {
@@ -542,13 +556,13 @@ function colorbar_font() {
  * remaining metrics for context.  Metrics with no value are left out, and each
  * is formatted in its own units.
  */
-function hover_metric_lines(plotted_metric: string, values: Record<string, number | undefined>): string {
+function hover_metric_lines(plotted_metric: Metric, values: Partial<Record<Metric, number>>): string {
     const order = [plotted_metric, ...HOVER_METRIC_ORDER.filter((metric) => metric !== plotted_metric)];
     return order
         .map((metric) => {
             const value = values[metric];
             if (value === undefined || isNaN(value)) return "";
-            return `<br>${METRIC_LABELS[metric] ?? metric}: ${format_metric_value(metric, value, USE_BINARY)}`;
+            return `<br>${METRIC_LABELS[metric]}: ${format_metric_value(metric, value, USE_BINARY)}`;
         })
         .join("");
 }
@@ -562,7 +576,7 @@ const BYTE_TICKS = DECIMAL_BYTE_UNITS.slice(1, 6).map((unit, i) => ({ unit, expo
  * tick suffix and named decade ticks on a log scale, every other metric is a
  * plain count or ratio.
  */
-function build_metric_yaxis(metric: string, tickformat = "~s"): Partial<Plotly.LayoutAxis> {
+function build_metric_yaxis(metric: PlotMetric, tickformat = "~s"): Partial<Plotly.LayoutAxis> {
     const is_bytes = metric === "bytes";
     return {
         type: USE_LOG_SCALE ? "log" : "linear",
@@ -624,11 +638,8 @@ function syncFromUrl() {
     }
 
     // Geo view
-    const urlMap = params.get("map");
-    const validGeoViews = ["regions", "points", "table", "aws", "gcp"];
-    GEO_VIEW = urlMap !== null && validGeoViews.includes(urlMap) ? urlMap : "regions";
-    const urlResolution = params.get("resolution");
-    GEO_RESOLUTION = urlResolution === "subdivisions" ? "subdivisions" : "countries";
+    GEO_VIEW = one_of(params.get("map"), GEO_VIEWS, "regions");
+    GEO_RESOLUTION = one_of(params.get("resolution"), GEO_RESOLUTIONS, "countries");
     const geoResolutionRadio = document.querySelector(`input[name="geo_resolution"][value="${GEO_RESOLUTION}"]`) as HTMLInputElement | null;
     if (geoResolutionRadio) geoResolutionRadio.checked = true;
     const geoRadio = document.querySelector(`input[name="geo_view"][value="${GEO_VIEW}"]`) as HTMLInputElement | null;
@@ -642,23 +653,20 @@ function syncFromUrl() {
     if (overTimeRadio) overTimeRadio.checked = true;
     apply_view_mode("over_time_plot", "over_time_table", USE_OVER_TIME_TABLE);
     apply_over_time_group_by_visibility();
-    const validAggregations = ["daily", "weekly", "monthly", "yearly"];
-    const urlAggregation = params.get("aggregation");
-    TIME_AGGREGATION = urlAggregation !== null && validAggregations.includes(urlAggregation) ? urlAggregation : "daily";
+    TIME_AGGREGATION = one_of(params.get("aggregation"), TIME_AGGREGATIONS, "daily");
     const aggregationRadio = document.querySelector(`input[name="time_aggregation"][value="${TIME_AGGREGATION}"]`) as HTMLInputElement | null;
     if (aggregationRadio) aggregationRadio.checked = true;
 
     // Over-time group by
     const groupBySelector = document.getElementById("over_time_group_by") as HTMLSelectElement | null;
     if (groupBySelector) {
-        const urlGroupBy = params.get("group_by");
-        OVER_TIME_GROUP_BY = (urlGroupBy !== null && ["none", "dandisets", "asset_type"].includes(urlGroupBy)) ? urlGroupBy : "none";
+        OVER_TIME_GROUP_BY = one_of(params.get("group_by"), OVER_TIME_GROUPINGS, "none");
         groupBySelector.value = OVER_TIME_GROUP_BY;
     }
     apply_daily_aggregation_restriction();
 
     // Plotted metric, independent for the over-time and histogram sections
-    OVER_TIME_METRIC = validate_plot_metric(params.get("ot_metric"), RAW_PLOT_METRICS);
+    OVER_TIME_METRIC = one_of(params.get("ot_metric"), RAW_PLOT_METRICS, "bytes");
     apply_over_time_metric_visibility();
 
     // Top N dandisets
@@ -680,7 +688,7 @@ function syncFromUrl() {
     // the current selection; apply_histogram_metric_visibility() re-resolves
     // this once the Dandiset list has arrived and a selection is made.
     const histogram_is_archive = histogram_shows_dandisets();
-    HISTOGRAM_METRIC = validate_plot_metric(
+    HISTOGRAM_METRIC = one_of(
         params.get("hist_metric"),
         histogram_metrics_for(histogram_is_archive),
         default_histogram_metric(histogram_is_archive)
@@ -897,7 +905,7 @@ window.addEventListener("load", () => {
     const otMetricSelect = document.getElementById("over_time_metric");
     if (otMetricSelect) {
         otMetricSelect.addEventListener("change", () => {
-            OVER_TIME_METRIC = (otMetricSelect as HTMLSelectElement).value;
+            OVER_TIME_METRIC = one_of((otMetricSelect as HTMLSelectElement).value, RAW_PLOT_METRICS, "bytes");
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "ot_metric", OVER_TIME_METRIC, "bytes");
@@ -927,10 +935,15 @@ window.addEventListener("load", () => {
     const histMetricSelect = document.getElementById("histogram_metric");
     if (histMetricSelect) {
         histMetricSelect.addEventListener("change", () => {
-            HISTOGRAM_METRIC = (histMetricSelect as HTMLSelectElement).value;
+            const is_archive = histogram_shows_dandisets();
+            HISTOGRAM_METRIC = one_of(
+                (histMetricSelect as HTMLSelectElement).value,
+                histogram_metrics_for(is_archive),
+                default_histogram_metric(is_archive),
+            );
 
             const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "hist_metric", HISTOGRAM_METRIC, default_histogram_metric(histogram_shows_dandisets()));
+            setUrlParam(params, "hist_metric", HISTOGRAM_METRIC, default_histogram_metric(is_archive));
             push_url_params(params);
 
             load_histogram(selected_dandiset_id());
@@ -955,7 +968,7 @@ window.addEventListener("load", () => {
     const timeAggregationRadios = document.querySelectorAll('input[name="time_aggregation"]');
     timeAggregationRadios.forEach((radio) => {
         radio.addEventListener("change", () => {
-            TIME_AGGREGATION = (radio as HTMLInputElement).value;
+            TIME_AGGREGATION = one_of((radio as HTMLInputElement).value, TIME_AGGREGATIONS, "daily");
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "aggregation", TIME_AGGREGATION, "daily");
@@ -969,7 +982,7 @@ window.addEventListener("load", () => {
     const geoViewRadios = document.querySelectorAll('input[name="geo_view"]');
     geoViewRadios.forEach((radio) => {
         radio.addEventListener("change", () => {
-            GEO_VIEW = (radio as HTMLInputElement).value;
+            GEO_VIEW = one_of((radio as HTMLInputElement).value, GEO_VIEWS, "regions");
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "map", GEO_VIEW, "regions");
@@ -987,7 +1000,7 @@ window.addEventListener("load", () => {
     // Add event listener for the map's detail toggle (Countries / Subdivisions)
     document.querySelectorAll('input[name="geo_resolution"]').forEach((radio) => {
         radio.addEventListener("change", () => {
-            GEO_RESOLUTION = (radio as HTMLInputElement).value;
+            GEO_RESOLUTION = one_of((radio as HTMLInputElement).value, GEO_RESOLUTIONS, "countries");
 
             const params = new URLSearchParams(window.location.search);
             setUrlParam(params, "resolution", GEO_RESOLUTION, "countries");
@@ -1001,7 +1014,7 @@ window.addEventListener("load", () => {
     const groupBySelector = document.getElementById("over_time_group_by");
     if (groupBySelector) {
         groupBySelector.addEventListener("change", () => {
-            OVER_TIME_GROUP_BY = (groupBySelector as HTMLSelectElement).value;
+            OVER_TIME_GROUP_BY = one_of((groupBySelector as HTMLSelectElement).value, OVER_TIME_GROUPINGS, "none");
             apply_daily_aggregation_restriction();
             apply_over_time_metric_visibility();
 
@@ -1414,25 +1427,14 @@ function peak_plotted_value(traces: Array<{ x: unknown; y: unknown }>, stacked: 
  * the generic "Usage".  `peak_value` is the largest plotted value, which
  * determines that unit for the byte metric.
  */
-function build_over_time_title(aggregation: string, peak_value: number): string {
-    const bin_suffixes: Record<string, string> = {
-        daily:   "per day",
-        weekly:  "per week",
-        monthly: "per month",
-        yearly:  "per year",
-    };
-    return `${metric_unit_label(OVER_TIME_METRIC, peak_value, USE_BINARY)} ${bin_suffixes[aggregation]}`;
+function build_over_time_title(aggregation: TimeAggregation, peak_value: number): string {
+    return `${metric_unit_label(OVER_TIME_METRIC, peak_value, USE_BINARY)} ${TIME_BINS[aggregation].title_suffix}`;
 }
 
-const OVER_TIME_YAXIS_TITLES: Record<string, string> = {
+const OVER_TIME_YAXIS_TITLES: Record<RawPlotMetric, string> = {
     bytes:     "Data transferred",
     views:     "Streaming views",
     downloads: "Download counts",
-};
-
-const OVER_TIME_XAXIS_TITLES: Record<string, string> = {
-    monthly: "Month",
-    yearly:  "Year",
 };
 
 /**
@@ -1441,24 +1443,17 @@ const OVER_TIME_XAXIS_TITLES: Record<string, string> = {
  * unit in the title (see build_over_time_title).
  */
 function build_over_time_layout(dates: string[], peak_value: number): Partial<Plotly.Layout> {
-    const tick_formats: Record<string, string> = {
-        daily:   "%Y-%m-%d",
-        weekly:  "%Y-%m-%d",
-        monthly: "%Y-%m",
-        yearly:  "%Y",
-    };
-
     const xaxis: Partial<Plotly.LayoutAxis> = {
         automargin: true,
-        title: { text: OVER_TIME_XAXIS_TITLES[TIME_AGGREGATION] ?? "Date", standoff: 12 },
-        tickformat: tick_formats[TIME_AGGREGATION],
+        title: { text: TIME_BINS[TIME_AGGREGATION].axis_title, standoff: 12 },
+        tickformat: TIME_BINS[TIME_AGGREGATION].tick_format,
     };
 
     const layout = applyTheme({
         bargap: 0,
         title: {
             text: USE_CUMULATIVE
-                ? `Total ${OVER_TIME_METRIC === "bytes" ? "data transferred" : (METRIC_LABELS[OVER_TIME_METRIC] ?? OVER_TIME_METRIC).toLowerCase()} to date`
+                ? `Total ${OVER_TIME_METRIC === "bytes" ? "data transferred" : METRIC_LABELS[OVER_TIME_METRIC].toLowerCase()} to date`
                 : build_over_time_title(TIME_AGGREGATION, peak_value),
             font: { size: 24 }
         },
@@ -1470,7 +1465,7 @@ function build_over_time_layout(dates: string[], peak_value: number): Partial<Pl
                 // A log axis is easy to misread as a linear one, its ticks
                 // aside, so the title says so.
                 text:
-                    (OVER_TIME_YAXIS_TITLES[OVER_TIME_METRIC] ?? METRIC_LABELS[OVER_TIME_METRIC] ?? OVER_TIME_METRIC) +
+                    OVER_TIME_YAXIS_TITLES[OVER_TIME_METRIC] +
                     (USE_LOG_SCALE ? " (log scale)" : ""),
                 standoff: 12,
             },
@@ -1581,9 +1576,6 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 // Data is weekly; treat "daily" aggregation as weekly since no finer data exists
                 const effective_aggregation = TIME_AGGREGATION === "daily" ? "weekly" : TIME_AGGREGATION;
 
-                const bin_label_prefix: Record<string, string> = {
-                    weekly: "Week of ", monthly: "Month: ", yearly: "Year: ",
-                };
 
                 const all_dates_for_layout: string[] = [];
 
@@ -1600,7 +1592,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                         x: agg.dates,
                         y: plot_data,
                         text: agg.dates.map((date, idx) =>
-                            `${type}<br>${bin_label_prefix[effective_aggregation]}${date}<br>${human_readable[idx]}`
+                            `${type}<br>${TIME_BINS[effective_aggregation].hover_prefix}${date}<br>${human_readable[idx]}`
                         ),
                         textposition: "none",
                         hoverinfo: "text",
@@ -1629,7 +1621,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                             x: agg_other.dates,
                             y: other_y,
                             text: agg_other.dates.map((date, idx) =>
-                                `Undetermined file types<br>${bin_label_prefix[effective_aggregation]}${date}<br>${other_human_readable[idx]}`
+                                `Undetermined file types<br>${TIME_BINS[effective_aggregation].hover_prefix}${date}<br>${other_human_readable[idx]}`
                             ),
                             textposition: "none",
                             hoverinfo: "text",
@@ -1656,13 +1648,6 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
                 // Table: show total bytes per time bin (sum across all asset types)
                 const agg_total = aggregate_by_timebin(raw_dates, total_bytes, effective_aggregation);
-                const per_bin_titles: Record<string, string> = {
-                    weekly: "Usage per week",
-                    monthly: "Usage per month", yearly: "Usage per year",
-                };
-                const date_col_labels: Record<string, string> = {
-                    weekly: "Week of", monthly: "Month", yearly: "Year",
-                };
                 if (archive_data) {
                     const agg_req = aggregate_by_timebin(archive_data.dates, archive_data.requests, effective_aggregation);
                     const agg_dl = aggregate_by_timebin(archive_data.dates, archive_data.downloads, effective_aggregation);
@@ -1677,14 +1662,14 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                         downloads: dl_by_date.get(date) ?? 0,
                         views: views_by_date.get(date) ?? 0,
                     }));
-                    render_sortable_table("over_time_table", per_bin_titles[effective_aggregation], [
-                        { label: date_col_labels[effective_aggregation], key: "date", numeric: false },
+                    render_sortable_table("over_time_table", TIME_BINS[effective_aggregation].table_title, [
+                        { label: TIME_BINS[effective_aggregation].date_label, key: "date", numeric: false },
                         ...USAGE_COLUMNS,
                     ], combined, format_bytes, tsv_url);
                 } else {
                     const combined = agg_total.dates.map((date, i) => ({ date, bytes: agg_total.bytes_sent[i] }));
-                    render_sortable_table("over_time_table", per_bin_titles[effective_aggregation], [
-                        { label: date_col_labels[effective_aggregation], key: "date", numeric: false },
+                    render_sortable_table("over_time_table", TIME_BINS[effective_aggregation].table_title, [
+                        { label: TIME_BINS[effective_aggregation].date_label, key: "date", numeric: false },
                         { label: "Bytes", key: "bytes", numeric: true },
                     ], combined, format_bytes, tsv_url);
                 }
@@ -1708,9 +1693,6 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
             .slice(0, TOP_N_DANDISETS)
             .map(([id]) => id);
 
-        const bin_label_prefix: Record<string, string> = {
-            daily: "", weekly: "Week of ", monthly: "Month: ", yearly: "Year: ",
-        };
 
         const per_series_promises = top_dandiset_ids.map((id) =>
             fetch_text(`${BASE_TSV_URL}/${id}/by_day.tsv`, http_failure)
@@ -1769,25 +1751,25 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                         views: align_to_bins(series.dates, series.views),
                         downloads: align_to_bins(series.dates, series.downloads),
                         requests: align_to_bins(series.dates, series.requests),
-                    } as Record<string, number[]>,
+                    } as Record<UsageMetric, number[]>,
                 }));
 
                 const plot_info = aligned_series.map((series, i) => {
                     const color = DANDISET_BAR_COLORS[i % DANDISET_BAR_COLORS.length];
-                    const display_metrics: Record<string, number[]> = {
+                    const display_metrics: Record<UsageMetric, number[]> = {
                         bytes: display(series.metrics.bytes),
                         views: display(series.metrics.views),
                         downloads: display(series.metrics.downloads),
                         requests: display(series.metrics.requests),
                     };
-                    const plot_data = display_metrics[OVER_TIME_METRIC] ?? display_metrics.bytes;
+                    const plot_data = display_metrics[OVER_TIME_METRIC];
                     return {
                         ...grouped_trace_style(color, color_with_alpha(color, 0.2)),
                         name: `DANDI:${series.id}`,
                         x: global_bins,
                         y: plot_data,
                         text: global_bins.map((date, idx) =>
-                            `${format_dandiset_label(series.id, DANDISET_TITLES)}<br>${bin_label_prefix[TIME_AGGREGATION]}${date}` +
+                            `${format_dandiset_label(series.id, DANDISET_TITLES)}<br>${TIME_BINS[TIME_AGGREGATION].hover_prefix}${date}` +
                             hover_metric_lines(OVER_TIME_METRIC, {
                                 bytes: display_metrics.bytes[idx],
                                 views: display_metrics.views[idx],
@@ -1802,7 +1784,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
                 // Build an "Other" series: archive total minus the sum of all top-N dandisets
                 if (archive_agg) {
-                    const archive_metrics: Record<string, number[]> = {
+                    const archive_metrics: Record<UsageMetric, number[]> = {
                         bytes: align_to_bins(archive_agg.dates, archive_agg.bytes_sent),
                         views: align_to_bins(archive_agg.dates, archive_agg_views!.bytes_sent),
                         downloads: align_to_bins(archive_agg.dates, archive_agg_dl!.bytes_sent),
@@ -1811,7 +1793,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     // Every metric of "Other" is the archive total less the sum
                     // of the top-N series, differenced after cumulating when the
                     // cumulative view is on, and never allowed below zero.
-                    const display_other_metrics: Record<string, number[]> = {};
+                    const display_other_metrics = {} as Record<UsageMetric, number[]>;
                     HOVER_METRIC_ORDER.forEach((metric) => {
                         const archive_values = display(archive_metrics[metric]);
                         const top_n_values = display(
@@ -1823,14 +1805,14 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                             Math.max(0, archive_values[i] - top_n_values[i])
                         );
                     });
-                    const other_y = display_other_metrics[OVER_TIME_METRIC] ?? display_other_metrics.bytes;
+                    const other_y = display_other_metrics[OVER_TIME_METRIC];
                     plot_info.push({
                         ...grouped_trace_style(REMAINDER_COLOR, color_with_alpha(REMAINDER_COLOR, 0.15)),
                         name: "Other",
                         x: global_bins,
                         y: other_y,
                         text: global_bins.map((date, idx) =>
-                            `Other<br>${bin_label_prefix[TIME_AGGREGATION]}${date}` +
+                            `Other<br>${TIME_BINS[TIME_AGGREGATION].hover_prefix}${date}` +
                             hover_metric_lines(OVER_TIME_METRIC, {
                                 bytes: display_other_metrics.bytes[idx],
                                 views: display_other_metrics.views[idx],
@@ -1851,13 +1833,6 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 set_plot_source_url(plot_element_id, archive_tsv_url);
 
                 // Render archive table view even in grouped mode
-                const per_bin_titles: Record<string, string> = {
-                    daily: "Usage per day", weekly: "Usage per week",
-                    monthly: "Usage per month", yearly: "Usage per year",
-                };
-                const date_col_labels: Record<string, string> = {
-                    daily: "Date", weekly: "Week of", monthly: "Month", yearly: "Year",
-                };
                 if (archive_data && archive_agg) {
                     const combined_days = archive_agg.dates.map((date, i) => ({
                         date,
@@ -1866,8 +1841,8 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                         downloads: archive_agg_dl!.bytes_sent[i],
                         views: archive_agg_views!.bytes_sent[i],
                     }));
-                    render_sortable_table("over_time_table", per_bin_titles[TIME_AGGREGATION], [
-                        { label: date_col_labels[TIME_AGGREGATION], key: "date",  numeric: false },
+                    render_sortable_table("over_time_table", TIME_BINS[TIME_AGGREGATION].table_title, [
+                        { label: TIME_BINS[TIME_AGGREGATION].date_label, key: "date",  numeric: false },
                         ...USAGE_COLUMNS,
                     ], combined_days, format_bytes, archive_tsv_url);
                 }
@@ -1903,7 +1878,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
             // Convert to cumulative if the checkbox is checked
             const display = (values: number[]) => (USE_CUMULATIVE ? make_cumulative(values) : values);
-            const plot_metrics: Record<string, number[]> = {
+            const plot_metrics: Record<UsageMetric, number[]> = {
                 bytes: display(bytes_sent),
                 views: display(views),
                 downloads: display(downloads),
@@ -1911,15 +1886,8 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
             };
             // The selected metric is what the bars/line show; the others stay in
             // the hover text as context.
-            const plot_data = plot_metrics[OVER_TIME_METRIC] ?? plot_metrics.bytes;
+            const plot_data = plot_metrics[OVER_TIME_METRIC];
 
-            // Build hover label prefix based on the selected aggregation
-            const bin_label_prefix: Record<string, string> = {
-                daily: "",
-                weekly: "Week of ",
-                monthly: "Month: ",
-                yearly: "Year: ",
-            };
 
             const plot_info = [
                 {
@@ -1927,7 +1895,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     x: dates,
                     y: plot_data,
                     text: dates.map((date, index) =>
-                        `${bin_label_prefix[TIME_AGGREGATION]}${date}` +
+                        `${TIME_BINS[TIME_AGGREGATION].hover_prefix}${date}` +
                         hover_metric_lines(OVER_TIME_METRIC, {
                             bytes: plot_metrics.bytes[index],
                             views: plot_metrics.views[index],
@@ -1940,30 +1908,15 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 }
             ];
 
-            // Table view keeps the generic "Usage" wording: its rows are each
-            // formatted to their own unit, so no single unit describes them.
-            const per_bin_titles: Record<string, string> = {
-                daily:   "Usage per day",
-                weekly:  "Usage per week",
-                monthly: "Usage per month",
-                yearly:  "Usage per year",
-            };
-
             const layout = build_over_time_layout(dates, peak_plotted_value(plot_info, USE_STACKED));
 
             Plotly.newPlot(plot_element_id, plot_info as Plotly.Data[], layout, PLOTLY_CONFIG);
             set_plot_source_url(plot_element_id, by_day_summary_tsv_url);
 
             // Render table view (sortable by column header click; default: bytes descending)
-            const date_col_labels: Record<string, string> = {
-                daily:   "Date",
-                weekly:  "Week of",
-                monthly: "Month",
-                yearly:  "Year",
-            };
             const combined_days = dates.map((date, i) => ({ date, bytes: bytes_sent[i], requests: requests[i], downloads: downloads[i], views: views[i] }));
-            render_sortable_table("over_time_table", per_bin_titles[TIME_AGGREGATION], [
-                { label: date_col_labels[TIME_AGGREGATION], key: "date",  numeric: false },
+            render_sortable_table("over_time_table", TIME_BINS[TIME_AGGREGATION].table_title, [
+                { label: TIME_BINS[TIME_AGGREGATION].date_label, key: "date",  numeric: false },
                 ...USAGE_COLUMNS,
             ], combined_days, format_bytes, by_day_summary_tsv_url);
 
@@ -2060,9 +2013,9 @@ function load_dandiset_histogram(): Promise<void> {
         // are ranked by the metric being plotted, so the tallest always leads.
         const plot_combined = rows
             .filter(item => item.raw_id !== "undetermined")
-            .filter(item => isFinite(item[HISTOGRAM_METRIC as keyof typeof item] as number))
+            .filter(item => isFinite(item[HISTOGRAM_METRIC]))
             .sort((a, b) =>
-                (b[HISTOGRAM_METRIC as keyof typeof b] as number) - (a[HISTOGRAM_METRIC as keyof typeof a] as number)
+                b[HISTOGRAM_METRIC] - a[HISTOGRAM_METRIC]
             );
 
         const sorted_dandiset_ids = plot_combined.map(item => item.dandiset_id);
@@ -2071,7 +2024,7 @@ function load_dandiset_histogram(): Promise<void> {
             {
                 ...single_trace_style(USE_HIST_LINE_PLOT),
                 x: sorted_dandiset_ids,
-                y: plot_combined.map(item => item[HISTOGRAM_METRIC as keyof typeof item] as number),
+                y: plot_combined.map(item => item[HISTOGRAM_METRIC]),
                 text: plot_combined.map((item) =>
                     `${item.dandiset_id}` +
                     hover_metric_lines(HISTOGRAM_METRIC, {
@@ -2079,7 +2032,7 @@ function load_dandiset_histogram(): Promise<void> {
                         views: item.views,
                         downloads: item.downloads,
                         requests: item.requests,
-                        [HISTOGRAM_METRIC]: item[HISTOGRAM_METRIC as keyof typeof item] as number,
+                        [HISTOGRAM_METRIC]: item[HISTOGRAM_METRIC],
                     })
                 ),
                 textposition: "none",
@@ -2167,10 +2120,13 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
                 return { name: suffix === "nwb" ? key.split("/").at(-1) : key, ...usage };
             });
 
+            // An asset has none of the scaled metrics, which are not offered here
+            const metric = one_of(HISTOGRAM_METRIC, RAW_PLOT_METRICS, "bytes");
+
             // Rank the bars by the metric being plotted, so the tallest leads.
             const plot_combined = [...combined].sort(
                 (a, b) =>
-                    (b[HISTOGRAM_METRIC as keyof typeof b] as number) - (a[HISTOGRAM_METRIC as keyof typeof a] as number)
+                    b[metric] - a[metric]
             );
 
             // Use sorted arrays in the plot
@@ -2178,10 +2134,10 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
                 {
                     ...single_trace_style(USE_HIST_LINE_PLOT),
                     x: plot_combined.map(item => item.name),
-                    y: plot_combined.map(item => item[HISTOGRAM_METRIC as keyof typeof item] as number),
+                    y: plot_combined.map(item => item[metric]),
                     text: plot_combined.map((item) =>
                         `${item.name}` +
-                        hover_metric_lines(HISTOGRAM_METRIC, {
+                        hover_metric_lines(metric, {
                             bytes: item.bytes,
                             views: item.views,
                             downloads: item.downloads,
@@ -2196,13 +2152,13 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
             const layout = applyTheme({
                 bargap: 0,
                 title: {
-                    text: histogram_plot_title(HISTOGRAM_METRIC, peak_plotted_value(plot_data, false), "asset", USE_BINARY),
+                    text: histogram_plot_title(metric, peak_plotted_value(plot_data, false), "asset", USE_BINARY),
                     font: { size: 24 }
                 },
                 xaxis: {
                     showticklabels: false,
                 },
-                yaxis: build_metric_yaxis(HISTOGRAM_METRIC),
+                yaxis: build_metric_yaxis(metric),
             });
 
             Plotly.newPlot(plot_element_id, plot_data as Plotly.Data[], layout, PLOTLY_CONFIG);
