@@ -751,7 +751,7 @@ Each item here would change what the page, its visitors or its maintainers see, 
 
 </details>
 
-#### NV-3 — `npm audit` fails on six published advisories, all in development dependencies <a id="nv-3"></a>
+#### NV-3 — `npm audit` fails on six published advisories, all in development dependencies — `APPLIED` <a id="nv-3"></a>
 
 <details>
 <summary>Decide when to take the fixes, one of which is a major version of the Chromatic Playwright package</summary>

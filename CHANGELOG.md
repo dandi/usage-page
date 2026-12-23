@@ -100,6 +100,7 @@
 - Gave the page's settings one table that both the URL and the controls are read through, typed its closed sets of choices, and moved the map geometry and plot building out of `src/plots.ts` into tested modules. ([#323](https://github.com/dandi/usage-page/pull/323))
 - Moved the build scripts from `src/scripts/` to `scripts/`, so that changing one no longer counts as a change to the page. ([#323](https://github.com/dandi/usage-page/pull/323))
 - Combined Dependabot's seven open updates, among them Storybook 11, jsdom 31, Chromatic 19 and two GitHub Actions, moving `storybook` and `vitest` along with the packages that need them. ([#325](https://github.com/dandi/usage-page/pull/325))
+- Combined Dependabot's three open updates (`js-yaml` 5, `cldr-subdivisions-full` 49 and `@types/node`), and took the `semver` fix that leaves `npm audit` with nothing to report. ([#331](https://github.com/dandi/usage-page/pull/331))
 - Downloaded the region summary once per redraw instead of four times, and merged the repeated table parsing, trace styling, byte units and request checks the code quality review found. ([#321](https://github.com/dandi/usage-page/pull/321))
 - Removed the dead code, styles and configuration the code quality review found, and made the type check reject unused names. ([#314](https://github.com/dandi/usage-page/pull/314))
 - Gave the code repeated across the page's control handlers, usage tables and maps one home each, as the code quality review proposed. ([#314](https://github.com/dandi/usage-page/pull/314))
