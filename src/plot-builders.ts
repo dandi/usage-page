@@ -1,0 +1,212 @@
+/**
+ * What the plots hand Plotly: how their traces are drawn, their axes and the
+ * over-time plot's layout.  Everything here is pure, taking the settings it
+ * depends on as arguments; reading those, and coloring a layout for the theme,
+ * is up to plots.ts.
+ */
+
+import type Plotly from "plotly.js-dist-min";
+import {
+    color_with_alpha,
+    days_between,
+    DECIMAL_BYTE_UNITS,
+    METRIC_LABELS,
+    metric_unit_label,
+    TIME_BINS,
+    type PlotMetric,
+    type RawPlotMetric,
+    type TimeAggregation,
+} from "./utils.js";
+
+// ── Traces ───────────────────────────────────────────────────────────────────
+
+// The gray of the series holding what the named ones of a grouping leave over.
+export const REMAINDER_COLOR = "rgba(150,150,150,0.7)";
+
+/**
+ * How one series of a grouped over-time plot is drawn: as bars, or as lines
+ * that are either stacked or each filled down to zero, in its color at
+ * `fill_alpha`.
+ */
+export function grouped_trace_style(color: string, fill_alpha: number, line_plot: boolean, stacked: boolean) {
+    if (!line_plot) return { type: "bar", marker: { color } };
+    return {
+        type: "scatter", mode: "lines", line: { color },
+        ...(stacked ? { stackgroup: "one" } : { fill: "tozeroy", fillcolor: color_with_alpha(color, fill_alpha) }),
+    };
+}
+
+/** How the only series of a plot is drawn: as bars, or as a line filled down to zero. */
+export function single_trace_style(color: string, line_plot: boolean) {
+    return line_plot
+        ? { type: "scatter", mode: "lines", line: { color }, fill: "tozeroy", fillcolor: color_with_alpha(color, 0.2) }
+        : { type: "bar", marker: { color } };
+}
+
+/**
+ * Returns the largest value the y-axis has to accommodate, which sets the unit
+ * the plot is effectively drawn in: the per-x stacked total when traces are
+ * stacked on top of one another, otherwise the largest single trace value.
+ */
+export function peak_plotted_value(traces: Array<{ x: unknown; y: unknown }>, stacked: boolean): number {
+    const series = traces.map((t) => ({ x: t.x as string[], y: t.y as number[] }));
+    if (series.length === 0) return 0;
+    if (!stacked) {
+        return series.reduce((max, s) => s.y.reduce((m, v) => (v > m ? v : m), max), 0);
+    }
+    const totals = new Map<string, number>();
+    series.forEach((s) => s.x.forEach((x, i) => totals.set(x, (totals.get(x) ?? 0) + (s.y[i] || 0))));
+    return Array.from(totals.values()).reduce((m, v) => (v > m ? v : m), 0);
+}
+
+// ── Axes ─────────────────────────────────────────────────────────────────────
+
+// The byte units an axis or a legend on a log scale is marked with, KB to PB,
+// each with the power of ten it stands for.
+export const BYTE_TICKS = DECIMAL_BYTE_UNITS.slice(1, 6).map((unit, i) => ({ unit, exponent: 3 * (i + 1) }));
+
+/**
+ * The ticks of a legend of bytes on a log scale, for the powers of ten in
+ * `values`: the units within a power of ten of them, or, where that leaves
+ * fewer than two, the ends of their range.  None at all without values.
+ */
+export function byte_colorbar_ticks(values: number[]): { values: number[]; labels: string[] } | null {
+    if (values.length === 0) return null;
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    let ticks = BYTE_TICKS.map(({ exponent }) => exponent).filter((tick) => tick >= min - 1 && tick <= max + 1);
+    if (ticks.length < 2) {
+        const low = Math.floor(min);
+        const high = Math.ceil(max);
+        ticks = low === high ? [low, low + 1] : [low, high];
+    }
+    const label = (tick: number) => {
+        const named = BYTE_TICKS.find(({ exponent }) => exponent === tick);
+        return named ? `1 ${named.unit}` : `10^${tick}`;
+    };
+    return { values: ticks, labels: ticks.map(label) };
+}
+
+/**
+ * Builds the y-axis options for a plot drawn in `metric`: byte plots get a "B"
+ * tick suffix and named decade ticks on a log scale, every other metric is a
+ * plain count or ratio.
+ */
+export function metric_yaxis(metric: PlotMetric, log_scale: boolean, tickformat = "~s"): Partial<Plotly.LayoutAxis> {
+    const is_bytes = metric === "bytes";
+    return {
+        type: log_scale ? "log" : "linear",
+        tickformat: log_scale ? "" : tickformat,
+        ticksuffix: log_scale || !is_bytes ? "" : "B",
+        tickvals: log_scale && is_bytes ? BYTE_TICKS.map(({ exponent }) => 10 ** exponent) : undefined,
+        ticktext: log_scale && is_bytes ? BYTE_TICKS.map(({ unit }) => unit) : undefined,
+    } as Partial<Plotly.LayoutAxis>;
+}
+
+// ── The over-time plot ───────────────────────────────────────────────────────
+
+/**
+ * Builds the over-time plot's title, naming the unit the y-axis is effectively
+ * in (e.g. "TB per day", or "Views per day" when views are plotted) rather than
+ * the generic "Usage".  `peak_value` is the largest plotted value, which
+ * determines that unit for the byte metric.
+ */
+export function over_time_title(
+    metric: RawPlotMetric,
+    aggregation: TimeAggregation,
+    peak_value: number,
+    binary: boolean,
+): string {
+    return `${metric_unit_label(metric, peak_value, binary)} ${TIME_BINS[aggregation].title_suffix}`;
+}
+
+const OVER_TIME_YAXIS_TITLES: Record<RawPlotMetric, string> = {
+    bytes:     "Data transferred",
+    views:     "Streaming views",
+    downloads: "Download counts",
+};
+
+/**
+ * The stretches of the x-axis to leave out so that `dates`, the keys of the
+ * bins there is data for, stand side by side: every day that starts none of
+ * them.  Null for yearly bins, which leave no gaps to close.
+ */
+export function missing_day_rangebreaks(dates: string[], aggregation: TimeAggregation): Array<{ values: string[] }> | null {
+    if (dates.length === 0 || aggregation === "yearly") return null;
+
+    // A month's key is "YYYY-MM"; the others are already days
+    const bin_starts = aggregation === "monthly" ? dates.map((date) => `${date}-01`) : dates;
+    const times = bin_starts.map((date) => new Date(`${date}T00:00:00Z`).getTime());
+    const first = new Date(Math.min(...times));
+    const last = new Date(Math.max(...times));
+
+    let days: string[];
+    if (aggregation === "daily") {
+        // Steps in the visitor's local time, unlike the others
+        days = [];
+        for (let day = new Date(first); day <= last; day.setDate(day.getDate() + 1)) {
+            days.push(day.toISOString().slice(0, 10));
+        }
+    } else {
+        if (aggregation === "weekly") {
+            // To the end of the last week (Sunday)
+            last.setUTCDate(last.getUTCDate() + 6);
+        } else {
+            // To the last day of the final month
+            last.setUTCMonth(last.getUTCMonth() + 1);
+            last.setUTCDate(0);
+        }
+        days = days_between(first, last);
+    }
+
+    const with_data = new Set(bin_starts);
+    return [{ values: days.filter((day) => !with_data.has(day)) }];
+}
+
+/** The settings the over-time plot's layout depends on. */
+export interface OverTimeSettings {
+    metric: RawPlotMetric;
+    aggregation: TimeAggregation;
+    cumulative: boolean;
+    log_scale: boolean;
+    binary: boolean;
+}
+
+/**
+ * The layout the single-series and grouped over-time plots share.
+ * `peak_value` is the largest plotted value; it names the unit in the title
+ * (see over_time_title).
+ */
+export function over_time_layout(
+    dates: string[],
+    peak_value: number,
+    { metric, aggregation, cumulative, log_scale, binary }: OverTimeSettings,
+): Partial<Plotly.Layout> {
+    // A cumulative plot is continuous, so the gaps between its bins are closed
+    const rangebreaks = cumulative ? missing_day_rangebreaks(dates, aggregation) : null;
+    return {
+        bargap: 0,
+        title: {
+            text: cumulative
+                ? `Total ${metric === "bytes" ? "data transferred" : METRIC_LABELS[metric].toLowerCase()} to date`
+                : over_time_title(metric, aggregation, peak_value, binary),
+            font: { size: 24 }
+        },
+        xaxis: {
+            automargin: true,
+            title: { text: TIME_BINS[aggregation].axis_title, standoff: 12 },
+            tickformat: TIME_BINS[aggregation].tick_format,
+            ...(rangebreaks && { rangebreaks }),
+        },
+        yaxis: {
+            ...metric_yaxis(metric, log_scale, "s"),
+            automargin: true,
+            title: {
+                // A log axis is easy to misread as a linear one, its ticks
+                // aside, so the title says so.
+                text: OVER_TIME_YAXIS_TITLES[metric] + (log_scale ? " (log scale)" : ""),
+                standoff: 12,
+            },
+        },
+    };
+}

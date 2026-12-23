@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import {
+    byte_colorbar_ticks,
+    grouped_trace_style,
+    metric_yaxis,
+    missing_day_rangebreaks,
+    over_time_layout,
+    peak_plotted_value,
+    single_trace_style,
+} from "../../src/plot-builders.js";
+
+describe("trace styles", () => {
+    const color = "rgba(1,2,3,0.7)";
+
+    it("draws bars unless lines are asked for", () => {
+        expect(grouped_trace_style(color, 0.2, false, true)).toEqual({ type: "bar", marker: { color } });
+        expect(single_trace_style(color, false)).toEqual({ type: "bar", marker: { color } });
+    });
+
+    it("stacks grouped lines, or fills each down to zero", () => {
+        const line = { type: "scatter", mode: "lines", line: { color } };
+        const filled = { ...line, fill: "tozeroy", fillcolor: "rgba(1,2,3,0.2)" };
+        expect(grouped_trace_style(color, 0.2, true, true)).toEqual({ ...line, stackgroup: "one" });
+        expect(grouped_trace_style(color, 0.2, true, false)).toEqual(filled);
+        expect(single_trace_style(color, true)).toEqual(filled);
+    });
+});
+
+describe("peak_plotted_value", () => {
+    const traces = [
+        { x: ["a", "b"], y: [1, 5] },
+        { x: ["b"], y: [3] },
+    ];
+
+    it("is the tallest stack, or the largest value where nothing is stacked", () => {
+        expect(peak_plotted_value(traces, true)).toBe(8);
+        expect(peak_plotted_value(traces, false)).toBe(5);
+        expect(peak_plotted_value([], true)).toBe(0);
+    });
+});
+
+describe("byte_colorbar_ticks", () => {
+    it("names the units around the values", () => {
+        expect(byte_colorbar_ticks([6.2, 11])).toEqual({ values: [6, 9, 12], labels: ["1 MB", "1 GB", "1 TB"] });
+    });
+
+    it("marks the ends of a range that holds fewer than two units", () => {
+        expect(byte_colorbar_ticks([7.4, 7.6])).toEqual({ values: [7, 8], labels: ["10^7", "10^8"] });
+        expect(byte_colorbar_ticks([9])).toEqual({ values: [9, 10], labels: ["1 GB", "10^10"] });
+    });
+
+    it("has none without values", () => {
+        expect(byte_colorbar_ticks([])).toBeNull();
+    });
+});
+
+describe("metric_yaxis", () => {
+    it("names the units of bytes on a log scale, and only those", () => {
+        expect(metric_yaxis("bytes", true).ticktext).toEqual(["KB", "MB", "GB", "TB", "PB"]);
+        expect(metric_yaxis("views", true).ticktext).toBeUndefined();
+        expect(metric_yaxis("bytes", false)).toMatchObject({ type: "linear", ticksuffix: "B" });
+    });
+});
+
+describe("missing_day_rangebreaks", () => {
+    it("lists the days between the bins that start none of them", () => {
+        expect(missing_day_rangebreaks(["2024-03-04", "2024-03-07"], "daily")).toEqual([
+            { values: ["2024-03-05", "2024-03-06"] },
+        ]);
+        // To the end of the week, and of the month
+        expect(missing_day_rangebreaks(["2024-03-04"], "weekly")![0].values).toHaveLength(6);
+        expect(missing_day_rangebreaks(["2024-02"], "monthly")![0].values).toHaveLength(28);
+    });
+
+    it("has nothing to close for yearly bins or no bins at all", () => {
+        expect(missing_day_rangebreaks(["2023", "2024"], "yearly")).toBeNull();
+        expect(missing_day_rangebreaks([], "daily")).toBeNull();
+    });
+});
+
+describe("over_time_layout", () => {
+    const settings = { metric: "bytes", aggregation: "monthly", cumulative: false, log_scale: false, binary: false } as const;
+
+    it("titles the plot by its unit and time bin", () => {
+        const layout = over_time_layout(["2024-01"], 2e12, settings);
+        expect(layout.title).toMatchObject({ text: "TB per month" });
+        expect(layout.xaxis).toMatchObject({ title: { text: "Month" }, tickformat: "%Y-%m" });
+        expect(layout.xaxis).not.toHaveProperty("rangebreaks");
+    });
+
+    it("says so when it is cumulative and on a log scale", () => {
+        const layout = over_time_layout(["2024-01"], 9, { ...settings, metric: "views", cumulative: true, log_scale: true });
+        expect(layout.title).toMatchObject({ text: "Total views to date" });
+        expect(layout.yaxis).toMatchObject({ title: { text: "Streaming views (log scale)" } });
+        expect(layout.xaxis).toHaveProperty("rangebreaks");
+    });
+});

@@ -22,7 +22,7 @@ Scope: every tracked file of `dandi/usage-page` at `5390450` except the data fil
 
 No changes have been applied: the pull request that carries this report adds the report and its changelog entry, and nothing else.
 
-Since then, groups 1 to 3 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their seventeen findings are marked `APPLIED`. Group 4 followed in [dandi/usage-page#321](https://github.com/dandi/usage-page/pull/321); of [DUP-5](#dup-5), the daily branch still waits on [NV-11](#nv-11). Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
+Since then, groups 1 to 3 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their seventeen findings are marked `APPLIED`. Group 4 followed in [dandi/usage-page#321](https://github.com/dandi/usage-page/pull/321); of [DUP-5](#dup-5), the daily branch still waits on [NV-11](#nv-11). Group 5 followed in [dandi/usage-page#323](https://github.com/dandi/usage-page/pull/323), less step 3 of [ARC-3](#arc-3), which was not scheduled, and the Plotly declarations in step 3 of [CL-5](#cl-5). Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
 
 ## Contents
 
@@ -172,7 +172,7 @@ None: this is the first review of this repository.
 
 ### Architecture
 
-#### ARC-1 — Aggregation periods, metrics, map views and groupings are plain strings spelled out in parallel tables <a id="arc-1"></a>
+#### ARC-1 — Aggregation periods, metrics, map views and groupings are plain strings spelled out in parallel tables — `APPLIED` <a id="arc-1"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/plots.ts, src/utils.ts, src/plot-helpers.ts, src/index.html; about 45 places</summary>
@@ -207,7 +207,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### ARC-2 — Each URL-persisted setting is described in four places, and the list of sections to redraw in five <a id="arc-2"></a>
+#### ARC-2 — Each URL-persisted setting is described in four places, and the list of sections to redraw in five — `APPLIED` <a id="arc-2"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/plots.ts (state, syncFromUrl, listeners) and src/index.html</summary>
@@ -247,7 +247,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### ARC-3 — `src/plots.ts` holds 71% of the source and five jobs, and does its work on import <a id="arc-3"></a>
+#### ARC-3 — `src/plots.ts` holds 71% of the source and five jobs, and does its work on import — `PARTLY APPLIED` <a id="arc-3"></a>
 
 <details>
 <summary>Medium confidence it's safe for the first two steps, Low for the third; src/plots.ts, whole file</summary>
@@ -263,7 +263,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### ARC-4 — The Node-only build scripts live inside the web root <a id="arc-4"></a>
+#### ARC-4 — The Node-only build scripts live inside the web root — `APPLIED` <a id="arc-4"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/scripts/, 2 files, and the 8 places that name the path</summary>
@@ -276,7 +276,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### ARC-5 — The plots' palette mirrors the stylesheet by hand, with nothing to notice a drift <a id="arc-5"></a>
+#### ARC-5 — The plots' palette mirrors the stylesheet by hand, with nothing to notice a drift — `APPLIED` <a id="arc-5"></a>
 
 <details>
 <summary>High confidence it's safe (adds a test only); src/plots.ts, src/styles.css, configs/storybook/preview.js</summary>
@@ -621,7 +621,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-2 — Two naming conventions side by side, and names that outlived what they named <a id="cl-2"></a>
+#### CL-2 — Two naming conventions side by side, and names that outlived what they named — `APPLIED` <a id="cl-2"></a>
 
 <details>
 <summary>Medium confidence it's safe; 13 functions in src/, and 3 names after earlier implementations</summary>
@@ -663,7 +663,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-5 — Casts and assertions that typed lookups would make unnecessary <a id="cl-5"></a>
+#### CL-5 — Casts and assertions that typed lookups would make unnecessary — `PARTLY APPLIED` <a id="cl-5"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/plots.ts (146 casts, 30 any, 12 non-null assertions) and src/plot-helpers.ts</summary>

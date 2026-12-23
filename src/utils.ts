@@ -4,7 +4,84 @@
  * making them straightforward to unit test.
  */
 
-export function setUrlParam(params: URLSearchParams, key: string, value: string, defaultValue: string): void {
+// ── The page's closed sets of choices ────────────────────────────────────────
+//
+// Each is listed once, and its type derived from the list, so that a table
+// keyed by one (a Record) does not compile while it lacks a member.  The first
+// member is the page's default.
+
+/** The time bins the over-time section can be aggregated into. */
+export const TIME_AGGREGATIONS = ["daily", "weekly", "monthly", "yearly"] as const;
+export type TimeAggregation = (typeof TIME_AGGREGATIONS)[number];
+
+/** How the over-time plot can be split into series. */
+export const OVER_TIME_GROUPINGS = ["none", "dandisets", "asset_type"] as const;
+export type OverTimeGrouping = (typeof OVER_TIME_GROUPINGS)[number];
+
+/** The views of the geographic section: the two maps, then its three tables. */
+export const GEO_VIEWS = ["regions", "points", "table", "aws", "gcp"] as const;
+export type GeoView = (typeof GEO_VIEWS)[number];
+
+/** How finely the region map can divide the world. */
+export const GEO_RESOLUTIONS = ["countries", "subdivisions"] as const;
+export type GeoResolution = (typeof GEO_RESOLUTIONS)[number];
+
+/** `value` (typically read from the URL or a control) if it is one of `allowed`, and `fallback` otherwise. */
+export function one_of<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
+    return allowed.find((member) => member === value) ?? fallback;
+}
+
+/** Everything the page says about one kind of time bin. */
+interface TimeBin {
+    /** Ends the plot's title, after the unit. */
+    title_suffix: string;
+    /** Plotly's format for the dates along the x-axis. */
+    tick_format: string;
+    axis_title: string;
+    /** Precedes the date in hover text. */
+    hover_prefix: string;
+    /** Says "Usage" rather than a unit: a table's rows are each formatted to their own. */
+    table_title: string;
+    /** Heads the table's date column. */
+    date_label: string;
+}
+
+export const TIME_BINS: Record<TimeAggregation, TimeBin> = {
+    daily: {
+        title_suffix: "per day",
+        tick_format: "%Y-%m-%d",
+        axis_title: "Date",
+        hover_prefix: "",
+        table_title: "Usage per day",
+        date_label: "Date",
+    },
+    weekly: {
+        title_suffix: "per week",
+        tick_format: "%Y-%m-%d",
+        axis_title: "Date",
+        hover_prefix: "Week of ",
+        table_title: "Usage per week",
+        date_label: "Week of",
+    },
+    monthly: {
+        title_suffix: "per month",
+        tick_format: "%Y-%m",
+        axis_title: "Month",
+        hover_prefix: "Month: ",
+        table_title: "Usage per month",
+        date_label: "Month",
+    },
+    yearly: {
+        title_suffix: "per year",
+        tick_format: "%Y",
+        axis_title: "Year",
+        hover_prefix: "Year: ",
+        table_title: "Usage per year",
+        date_label: "Year",
+    },
+};
+
+export function set_url_param(params: URLSearchParams, key: string, value: string, defaultValue: string): void {
     if (value === defaultValue) {
         params.delete(key);
     } else {
@@ -93,9 +170,9 @@ export function parse_by_asset_type_per_week_tsv(text: string): { dates: string[
     return { dates, asset_types, series_map };
 }
 
-export function aggregate_by_timebin(dates: string[], bytes_sent: number[], aggregation: string): { dates: string[]; bytes_sent: number[] } {
+export function aggregate_by_timebin(dates: string[], values: number[], aggregation: TimeAggregation): { dates: string[]; values: number[] } {
     if (aggregation === "daily") {
-        return { dates, bytes_sent };
+        return { dates, values };
     }
 
     const bin_map = new Map<string, number>();
@@ -114,14 +191,14 @@ export function aggregate_by_timebin(dates: string[], bytes_sent: number[], aggr
         } else { // "yearly"
             bin_key = date_str.slice(0, 4); // "YYYY"
         }
-        bin_map.set(bin_key, (bin_map.get(bin_key) ?? 0) + bytes_sent[i]);
+        bin_map.set(bin_key, (bin_map.get(bin_key) ?? 0) + values[i]);
     });
 
     // ISO strings sort lexicographically, so this preserves chronological order
     const sorted_keys = Array.from(bin_map.keys()).sort();
     return {
         dates: sorted_keys,
-        bytes_sent: sorted_keys.map((k) => bin_map.get(k) as number),
+        values: sorted_keys.map((k) => bin_map.get(k) as number),
     };
 }
 
@@ -145,7 +222,7 @@ export function undetermined_bytes_per_week(
     daily_bytes: number[],
 ): number[] {
     const weekly = aggregate_by_timebin(daily_dates, daily_bytes, "weekly");
-    const total_by_week = new Map(weekly.dates.map((date, i) => [date, weekly.bytes_sent[i]]));
+    const total_by_week = new Map(weekly.dates.map((date, i) => [date, weekly.values[i]]));
     return week_starts.map((week, i) =>
         Math.max(0, (total_by_week.get(week) ?? 0) - (accounted_bytes[i] ?? 0))
     );
@@ -231,10 +308,37 @@ export function format_ratio(value: number): string {
 // ── Plot metrics ─────────────────────────────────────────────────────────────
 
 /**
+ * The raw usage metrics a plot can be drawn in.  Every selection and every
+ * section carries all three, and this is the order the per-asset table lists
+ * them in, so it doubles as the metric order offered for a single Dandiset.
+ */
+export const RAW_PLOT_METRICS = ["bytes", "views", "downloads"] as const;
+export type RawPlotMetric = (typeof RAW_PLOT_METRICS)[number];
+
+/**
+ * The metrics normalized by how much content a Dandiset holds.  They can only
+ * be plotted per Dandiset (the archive-wide selection), the only case whose
+ * bars have a known asset count and stored size to divide by.
+ */
+export const SCALED_PLOT_METRICS = ["views_per_asset", "downloads_per_asset", "bytes_per_size"] as const;
+export type ScaledPlotMetric = (typeof SCALED_PLOT_METRICS)[number];
+
+/** Whether a metric is one of the scaled ones. */
+export function is_scaled_metric(metric: Metric): metric is ScaledPlotMetric {
+    return (SCALED_PLOT_METRICS as readonly Metric[]).includes(metric);
+}
+
+/** Any metric a plot can be drawn in. */
+export type PlotMetric = RawPlotMetric | ScaledPlotMetric;
+/** The four counts every usage table carries.  Requests are listed but never plotted. */
+export type UsageMetric = RawPlotMetric | "requests";
+export type Metric = PlotMetric | UsageMetric;
+
+/**
  * Display labels for every metric that can appear in a plot, whether as the
  * plotted quantity or as a line of hover text.
  */
-export const METRIC_LABELS: Record<string, string> = {
+export const METRIC_LABELS: Record<Metric, string> = {
     bytes: "Bytes",
     views: "Views",
     downloads: "Downloads",
@@ -245,26 +349,12 @@ export const METRIC_LABELS: Record<string, string> = {
 };
 
 /**
- * The raw usage metrics a plot can be drawn in.  Every selection and every
- * section carries all three, and this is the order the per-asset table lists
- * them in, so it doubles as the metric order offered for a single Dandiset.
- */
-export const RAW_PLOT_METRICS = ["bytes", "views", "downloads"];
-
-/**
- * The metrics normalized by how much content a Dandiset holds.  They can only
- * be plotted per Dandiset (the archive-wide selection), the only case whose
- * bars have a known asset count and stored size to divide by.
- */
-export const SCALED_PLOT_METRICS = ["views_per_asset", "downloads_per_asset", "bytes_per_size"];
-
-/**
  * The order the archive-wide (per-Dandiset) metric selector lists its metrics
  * in, mirroring the column order of the per-Dandiset table beside it: each
  * scaled rate ahead of the totals it is derived from, closing on bytes.  Keep
  * this in step with that table's columns (see load_dandiset_histogram).
  */
-export const PER_DANDISET_METRIC_ORDER = [
+export const PER_DANDISET_METRIC_ORDER: readonly PlotMetric[] = [
     "views_per_asset",
     "downloads_per_asset",
     "views",
@@ -274,20 +364,12 @@ export const PER_DANDISET_METRIC_ORDER = [
 ];
 
 /**
- * Normalizes a metric name (typically read from a URL parameter) to one of
- * `allowed`, falling back to `fallback` for anything unrecognized.
- */
-export function validate_plot_metric(metric: string | null, allowed: string[], fallback = "bytes"): string {
-    return metric !== null && allowed.includes(metric) ? metric : fallback;
-}
-
-/**
  * The metrics the histogram offers for a selection, in the order its dropdown
  * lists them: the per-Dandiset order for the archive-wide selection, and the
  * raw metrics alone for a single Dandiset, whose bars are assets and so have
  * no asset count or stored size to be scaled by.
  */
-export function histogram_metrics_for(is_archive: boolean): string[] {
+export function histogram_metrics_for(is_archive: boolean): readonly PlotMetric[] {
     return is_archive ? PER_DANDISET_METRIC_ORDER : RAW_PLOT_METRICS;
 }
 
@@ -297,7 +379,7 @@ export function histogram_metrics_for(is_archive: boolean): string[] {
  * compares Dandisets of very different sizes on equal terms, and "Bytes" per
  * asset.
  */
-export function default_histogram_metric(is_archive: boolean): string {
+export function default_histogram_metric(is_archive: boolean): PlotMetric {
     return histogram_metrics_for(is_archive)[0];
 }
 
@@ -306,9 +388,9 @@ export function default_histogram_metric(is_archive: boolean): string {
  * suffix, the scaled metrics as ratios, and the raw counts with thousands
  * separators (or "--" when the count is missing).
  */
-export function format_metric_value(metric: string, value: number, use_binary = false): string {
+export function format_metric_value(metric: Metric, value: number, use_binary = false): string {
     if (metric === "bytes") return format_bytes(value, 2, use_binary);
-    if (SCALED_PLOT_METRICS.includes(metric)) return format_ratio(value);
+    if (is_scaled_metric(metric)) return format_ratio(value);
     return isFinite(value) ? value.toLocaleString() : "--";
 }
 
@@ -321,9 +403,9 @@ export function format_metric_value(metric: string, value: number, use_binary = 
  * "Views / Asset" of the dropdown and the table heading — since a title reads
  * as a phrase ("Views per Asset per Dandiset") rather than as a column label.
  */
-export function metric_unit_label(metric: string, peak_value: number, use_binary = false): string {
+export function metric_unit_label(metric: PlotMetric, peak_value: number, use_binary = false): string {
     if (metric === "bytes") return bytes_unit(peak_value, use_binary);
-    return (METRIC_LABELS[metric] ?? metric).replace(" / ", " per ");
+    return METRIC_LABELS[metric].replace(" / ", " per ");
 }
 
 /**
@@ -333,7 +415,7 @@ export function metric_unit_label(metric: string, peak_value: number, use_binary
  * archive-wide (per-Dandiset) histogram can plot the metrics covered here, so
  * the wording names the Dandiset itself.
  */
-const METRIC_PLOT_TITLE_OVERRIDES: Record<string, string> = {
+const METRIC_PLOT_TITLE_OVERRIDES: Partial<Record<PlotMetric, string>> = {
     bytes_per_size: "Bytes transferred relative to total size of Dandiset",
 };
 
@@ -342,7 +424,7 @@ const METRIC_PLOT_TITLE_OVERRIDES: Record<string, string> = {
  * by what one bar stands for — "PB per Dandiset", "Views per Asset per
  * Dandiset", "TB per asset" — unless the metric names a title of its own.
  */
-export function histogram_plot_title(metric: string, peak_value: number, subject: string, use_binary = false): string {
+export function histogram_plot_title(metric: PlotMetric, peak_value: number, subject: string, use_binary = false): string {
     return (
         METRIC_PLOT_TITLE_OVERRIDES[metric] ??
         `${metric_unit_label(metric, peak_value, use_binary)} per ${subject}`

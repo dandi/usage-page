@@ -15,7 +15,7 @@
 import { expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import {
     ALL_DANDISET_TOTALS,
     ARCHIVE_TOTALS,
@@ -328,6 +328,21 @@ export function install_environment(): void {
     Object.assign(globalThis, { __APP_VERSION__: "1.2.3", __GIT_HASH__: "abcdef12" });
 }
 
+/**
+ * Gunzips in the microtask its input ends in.  The real one works on another
+ * thread, which settle() cannot see and a busy machine can hold up for longer
+ * than it waits.
+ */
+class InlineDecompressionStream extends TransformStream<Uint8Array, Uint8Array> {
+    constructor() {
+        const chunks: Uint8Array[] = [];
+        super({
+            transform: (chunk) => void chunks.push(chunk),
+            flush: (controller) => controller.enqueue(new Uint8Array(gunzipSync(Buffer.concat(chunks)))),
+        });
+    }
+}
+
 /** Resets the routes, stubs and spies before a test.  Call from beforeEach. */
 export function before_each(): void {
     routes = default_routes();
@@ -340,6 +355,7 @@ export function before_each(): void {
     plotly.downloadImage.mockClear();
     scrolled_to.mockClear();
     vi.stubGlobal("fetch", fetch_mock);
+    vi.stubGlobal("DecompressionStream", InlineDecompressionStream);
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(window, "open").mockImplementation(() => null);

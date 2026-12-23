@@ -11,7 +11,7 @@ const { createCoverageMap } = istanbulCoverage;
 const { createContext } = istanbulReport;
 const reports = istanbulReports;
 
-const ROOT_DIR = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+const ROOT_DIR = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const SOURCE_DIR = resolve(ROOT_DIR, "src");
 const RAW_COVERAGE_DIR = resolve(ROOT_DIR, "coverage", "integration", "raw");
 const OUTPUT_DIR = resolve(ROOT_DIR, "coverage", "integration");

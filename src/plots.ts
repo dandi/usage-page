@@ -1,6 +1,5 @@
 import {
-    setUrlParam,
-    color_with_alpha,
+    set_url_param,
     parse_by_day_tsv,
     parse_by_asset_type_per_week_tsv,
     aggregate_by_timebin,
@@ -14,20 +13,32 @@ import {
     SCALED_PLOT_METRICS,
     histogram_metrics_for,
     default_histogram_metric,
-    validate_plot_metric,
+    is_scaled_metric,
+    one_of,
+    GEO_RESOLUTIONS,
+    GEO_VIEWS,
+    OVER_TIME_GROUPINGS,
+    TIME_AGGREGATIONS,
+    TIME_BINS,
+    type GeoResolution,
+    type GeoView,
+    type Metric,
+    type OverTimeGrouping,
+    type PlotMetric,
+    type RawPlotMetric,
+    type TimeAggregation,
+    type UsageMetric,
     format_metric_value,
-    metric_unit_label,
     histogram_plot_title,
     parse_usage_tsv,
-    days_between,
-    DECIMAL_BYTE_UNITS,
     type UsageRow,
 } from "./utils.js";
 import {
     PLOTLY_DEFAULT_MARGIN_PX,
     type TableColumn,
+    element_by_id,
     make_cumulative,
-    fetchWithRetry,
+    fetch_with_retry,
     fetch_text,
     fetch_json,
     apply_view_mode,
@@ -44,14 +55,33 @@ import {
     format_dandiset_label,
 } from "./plot-helpers.js";
 import {
-    normalize_region_name,
     parse_region_key,
     type RegionInfo,
     type ParsedRegion,
 } from "./region-codes.js";
+import {
+    build_geojson_lookup,
+    match_region_to_feature,
+    painted_country,
+    without_antimeridian_polygons,
+    world_basemap_geometry,
+    type RegionFeature,
+} from "./map-geometry.js";
+import {
+    BYTE_TICKS,
+    REMAINDER_COLOR,
+    byte_colorbar_ticks,
+    grouped_trace_style,
+    metric_yaxis,
+    over_time_layout,
+    over_time_title,
+    peak_plotted_value,
+    single_trace_style,
+} from "./plot-builders.js";
 import { load as loadYaml } from "js-yaml";
 import Plotly from "plotly.js-dist-min";
-import { feature as topojsonFeature, mesh as topojsonMesh } from "topojson-client";
+import { feature as topojsonFeature } from "topojson-client";
+import type { Topology } from "topojson-specification";
 // Natural Earth's land and country borders at 1:110m (public domain), the world
 // the region map is drawn over.
 import WORLD_TOPOLOGY from "world-atlas/countries-110m.json";
@@ -89,11 +119,11 @@ const LIGHT_THEME = {
 const PREFERS_DARK_MQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 // Tracks whether the page is currently in dark mode; initialized from
-// localStorage (or browser preference) in initTheme() on DOMContentLoaded.
+// localStorage (or browser preference) in init_theme() on DOMContentLoaded.
 let IS_DARK_MODE = true;
 
 /** Returns the active theme color object. */
-function getTheme() {
+function get_theme() {
     return IS_DARK_MODE ? DARK_THEME : LIGHT_THEME;
 }
 
@@ -101,8 +131,8 @@ function getTheme() {
  * Mutates `layout` in-place to apply the current theme colors and returns it.
  * Axis overrides are merged so callers can still add axis-specific options.
  */
-function applyTheme(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
-    const theme = getTheme();
+function apply_theme(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
+    const theme = get_theme();
     layout.paper_bgcolor = theme.surface;
     layout.plot_bgcolor  = theme.surface;
     layout.font = Object.assign({ color: theme.text }, layout.font || {});
@@ -193,7 +223,7 @@ function set_plot_source_url(plot_element_id: string, raw_url: string) {
  * NOTE: The defaulting logic (anything other than 'light' → dark) must stay
  * in sync with the inline anti-FOUC script in index.html <head>.
  */
-function initTheme() {
+function init_theme() {
     const saved = localStorage.getItem('theme');
     if (saved === 'dark' || saved === 'light') {
         IS_DARK_MODE = saved === 'dark';
@@ -201,7 +231,7 @@ function initTheme() {
         IS_DARK_MODE = PREFERS_DARK_MQ ? PREFERS_DARK_MQ.matches : true;
     }
     document.documentElement.setAttribute('data-theme', IS_DARK_MODE ? 'dark' : 'light');
-    syncThemeToggleIcon();
+    sync_theme_toggle_icon();
 
     // When no explicit preference is stored, keep in sync with OS theme changes.
     if (PREFERS_DARK_MQ) {
@@ -209,7 +239,7 @@ function initTheme() {
             if (localStorage.getItem('theme')) return; // user override takes precedence
             IS_DARK_MODE = e.matches;
             document.documentElement.setAttribute('data-theme', IS_DARK_MODE ? 'dark' : 'light');
-            syncThemeToggleIcon();
+            sync_theme_toggle_icon();
         });
     }
 }
@@ -218,15 +248,15 @@ function initTheme() {
  * Flips the active theme, persists it to localStorage, updates the <html>
  * attribute, and re-renders all visible plots so they adopt the new colors.
  */
-function toggleTheme() {
+function toggle_theme() {
     IS_DARK_MODE = !IS_DARK_MODE;
     const theme = IS_DARK_MODE ? 'dark' : 'light';
     localStorage.setItem('theme', theme);
     document.documentElement.setAttribute('data-theme', theme);
-    syncThemeToggleIcon();
+    sync_theme_toggle_icon();
 
     // Re-render all plots with the new theme colors
-    const selector = document.getElementById('dandiset_selector') as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>('dandiset_selector');
     if (selector) {
         const id = selector.value;
         load_all_sections(id);
@@ -234,8 +264,8 @@ function toggleTheme() {
 }
 
 /** Updates the toggle button icon to reflect the current theme. */
-function syncThemeToggleIcon() {
-    const btn = document.getElementById('theme_toggle_btn') as HTMLElement | null;
+function sync_theme_toggle_icon() {
+    const btn = document.getElementById('theme_toggle_btn');
     if (!btn) return;
     if (IS_DARK_MODE) {
         // Currently dark → clicking will switch to light → show sun icon
@@ -271,7 +301,7 @@ function apply_over_time_group_by_visibility() {
         settingsContainer.style.display = !USE_OVER_TIME_TABLE ? "contents" : "none";
         if (USE_OVER_TIME_TABLE) {
             const panel = document.getElementById("ot_settings_panel");
-            const btn = document.getElementById("ot_settings_btn") as HTMLButtonElement | null;
+            const btn = element_by_id<HTMLButtonElement>("ot_settings_btn");
             if (panel) {
                 panel.classList.remove("open");
                 panel.setAttribute("aria-hidden", "true");
@@ -280,15 +310,15 @@ function apply_over_time_group_by_visibility() {
         }
     }
 
-    const selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("dandiset_selector");
     const isArchive = !selector || selector.value === "archive";
-    const dandisets_option = document.querySelector('#over_time_group_by option[value="dandisets"]');
+    const dandisets_option = document.querySelector<HTMLOptionElement>('#over_time_group_by option[value="dandisets"]');
     if (dandisets_option) {
-        (dandisets_option as HTMLOptionElement).hidden = !isArchive;
+        dandisets_option.hidden = !isArchive;
     }
 
     // If "dandisets" was selected but a non-archive dandiset is now active, reset to "none"
-    const groupBySelector = document.getElementById("over_time_group_by") as HTMLSelectElement | null;
+    const groupBySelector = element_by_id<HTMLSelectElement>("over_time_group_by");
     if (!isArchive && groupBySelector && groupBySelector.value === "dandisets") {
         groupBySelector.value = "none";
         OVER_TIME_GROUP_BY = "none";
@@ -301,8 +331,8 @@ function apply_over_time_group_by_visibility() {
  * If 'Daily' is currently selected, it is automatically switched to 'Weekly'.
  */
 function apply_daily_aggregation_restriction() {
-    const daily_radio = document.getElementById("aggregation_daily") as HTMLInputElement | null;
-    const daily_label = document.querySelector('label[for="aggregation_daily"]') as HTMLElement | null;
+    const daily_radio = element_by_id<HTMLInputElement>("aggregation_daily");
+    const daily_label = document.querySelector<HTMLElement>('label[for="aggregation_daily"]');
     if (!daily_radio) return;
 
     const restrict = OVER_TIME_GROUP_BY === "asset_type";
@@ -315,7 +345,7 @@ function apply_daily_aggregation_restriction() {
 
     if (restrict && TIME_AGGREGATION === "daily") {
         TIME_AGGREGATION = "weekly";
-        const weekly_radio = document.getElementById("aggregation_weekly") as HTMLInputElement | null;
+        const weekly_radio = element_by_id<HTMLInputElement>("aggregation_weekly");
         if (weekly_radio) weekly_radio.checked = true;
     }
 }
@@ -334,7 +364,7 @@ function apply_over_time_metric_visibility() {
     const bytes_only = OVER_TIME_GROUP_BY === "asset_type";
     if (bytes_only) OVER_TIME_METRIC = "bytes";
 
-    const selector = document.getElementById("over_time_metric") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("over_time_metric");
     if (!selector) return;
     selector.disabled = bytes_only;
     selector.title = bytes_only ? "Only bytes are available when grouping by asset type" : "";
@@ -349,7 +379,7 @@ function apply_over_time_metric_visibility() {
  * not dropped in the meantime.
  */
 function histogram_shows_dandisets(): boolean {
-    const selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("dandiset_selector");
     return (selector?.value || "archive") === "archive";
 }
 
@@ -365,14 +395,14 @@ function apply_histogram_metric_visibility() {
     if (container) container.style.display = USE_HISTOGRAM_TABLE ? "none" : "";
 
     const is_archive = histogram_shows_dandisets();
-    if (!is_archive && SCALED_PLOT_METRICS.includes(HISTOGRAM_METRIC)) {
+    if (!is_archive && is_scaled_metric(HISTOGRAM_METRIC)) {
         HISTOGRAM_METRIC = default_histogram_metric(false);
     }
 
-    const selector = document.getElementById("histogram_metric") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("histogram_metric");
     if (!selector) return;
     SCALED_PLOT_METRICS.forEach((metric) => {
-        const option = selector.querySelector(`option[value="${metric}"]`) as HTMLOptionElement | null;
+        const option = selector.querySelector<HTMLOptionElement>(`option[value="${metric}"]`);
         if (option) option.hidden = !is_archive;
     });
     // Each selection lists its metrics in the column order of the table beside
@@ -393,11 +423,11 @@ function apply_histogram_metric_visibility() {
 
 // Initialize the theme and URL-driven state as early as possible (before plots
 // are rendered) so that CSS variables, global flags, and form controls are all
-// in sync from the very first paint.  syncFromUrl() is called here instead of
+// in sync from the very first paint.  sync_from_url() is called here instead of
 // inside the window "load" handler so it always runs before any async data
 // fetch can resolve and trigger the first plot render.
 document.addEventListener("DOMContentLoaded", () => {
-    initTheme();
+    init_theme();
 
     // Set the version tag in the footer
     const versionEl = document.getElementById("site_version");
@@ -409,7 +439,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // when the data fetch Promise resolves and plots are rendered for the first
     // time, the correct settings (cumulative, group_by, etc.) are already in
     // effect.
-    syncFromUrl();
+    sync_from_url();
 
     // Remove the 'preload' class added by the inline <head> script so that CSS
     // transitions are re-enabled for all subsequent user interactions (theme
@@ -489,38 +519,41 @@ const DANDISET_TITLES: Record<string, string> = {};
 // in the per-Dandiset table.
 const DANDISET_ASSET_COUNTS: Record<string, number> = {};
 const DANDISET_TOTAL_SIZES: Record<string, number> = {};
-let USE_LOG_SCALE = false;
-let SHOW_GRID_LINES = true;
-let USE_CUMULATIVE = false;
-let USE_OT_LINE_PLOT = false;
-let USE_HIST_LINE_PLOT = false;
-let USE_BINARY = false;
-let USE_STACKED = true;
-let GEO_VIEW = "regions";  // "regions" | "points" | "table" | "aws" | "gcp"
+
+// The page's settings.  SETTINGS below says where each comes from and what it
+// defaults to; sync_from_url() gives them all a value before anything is drawn.
+let USE_LOG_SCALE: boolean;
+let SHOW_GRID_LINES: boolean;
+let USE_CUMULATIVE: boolean;
+let USE_OT_LINE_PLOT: boolean;
+let USE_HIST_LINE_PLOT: boolean;
+let USE_BINARY: boolean;
+let USE_STACKED: boolean;
+let GEO_VIEW: GeoView;
 // How finely the region map divides the world.  Countries is the default
 // because it is the only granularity at which every located byte is drawn:
 // traffic that resolves no further than a country has no subdivision to be
 // painted in, and that is a sixth of the archive's bytes.
-let GEO_RESOLUTION = "countries";  // "countries" | "subdivisions"
-let TIME_AGGREGATION = "daily";  // "daily" | "weekly" | "monthly" | "yearly"
-let OVER_TIME_GROUP_BY = "none";  // "none" | "dandisets" | "asset_type"
+let GEO_RESOLUTION: GeoResolution;
+let TIME_AGGREGATION: TimeAggregation;
+let OVER_TIME_GROUP_BY: OverTimeGrouping;
 // The metric each of the first two plots is drawn in.  The over-time plot has
 // the raw metrics only; the per-Dandiset histogram additionally offers the
 // scaled ones (see SCALED_PLOT_METRICS), which exist only for that selection.
-let OVER_TIME_METRIC = "bytes";  // "bytes" | "views" | "downloads"
+let OVER_TIME_METRIC: RawPlotMetric;
 // Defaults to the first metric its dropdown offers for the archive-wide
 // selection the page opens on, and falls back to the first metric of whichever
 // selection is active thereafter (see default_histogram_metric).
-let HISTOGRAM_METRIC = default_histogram_metric(true);
-let TOP_N_DANDISETS = 8;
-let USE_OVER_TIME_TABLE = false;
-let USE_HISTOGRAM_TABLE = false;
+let HISTOGRAM_METRIC: PlotMetric;
+let TOP_N_DANDISETS: number;
+let USE_OVER_TIME_TABLE: boolean;
+let USE_HISTOGRAM_TABLE: boolean;
 // Defaults on: a first visit should show research usage, not the testing
 // traffic that otherwise leads most of the per-Dandiset metrics.
-let IGNORE_TESTING_DANDISETS = true;
-let GEOJSON_DATA: { features: any[] } | null = null;
+let IGNORE_TESTING_DANDISETS: boolean;
+let GEOJSON_DATA: { features: RegionFeature[] } | null = null;
 let NAME_ALIASES: Record<string, Record<string, string>> | null = null;
-// The region table generated by src/scripts/build-region-info.mjs, which turns
+// The region table generated by scripts/build-region-info.mjs, which turns
 // the ISO 3166 codes of by_region.tsv into names and GADM boundaries.
 let REGION_INFO: RegionInfo | null = null;
 
@@ -529,7 +562,7 @@ const hover_metric = (label: string, value: number): string =>
     isNaN(value) ? "" : `<br>${label}: ${value.toLocaleString()}`;
 
 /** The metrics a hover label lists, in the order they follow the plotted one. */
-const HOVER_METRIC_ORDER = ["bytes", "views", "downloads", "requests"];
+const HOVER_METRIC_ORDER: readonly UsageMetric[] = ["bytes", "views", "downloads", "requests"];
 
 /** The maps' legend font, scaled to the window's width: 12px on a phone, up to 18px from 1440px wide. */
 function colorbar_font() {
@@ -542,158 +575,278 @@ function colorbar_font() {
  * remaining metrics for context.  Metrics with no value are left out, and each
  * is formatted in its own units.
  */
-function hover_metric_lines(plotted_metric: string, values: Record<string, number | undefined>): string {
+function hover_metric_lines(plotted_metric: Metric, values: Partial<Record<Metric, number>>): string {
     const order = [plotted_metric, ...HOVER_METRIC_ORDER.filter((metric) => metric !== plotted_metric)];
     return order
         .map((metric) => {
             const value = values[metric];
             if (value === undefined || isNaN(value)) return "";
-            return `<br>${METRIC_LABELS[metric] ?? metric}: ${format_metric_value(metric, value, USE_BINARY)}`;
+            return `<br>${METRIC_LABELS[metric]}: ${format_metric_value(metric, value, USE_BINARY)}`;
         })
         .join("");
 }
 
-// The byte units an axis or a legend on a log scale is marked with, KB to PB,
-// each with the power of ten it stands for.
-const BYTE_TICKS = DECIMAL_BYTE_UNITS.slice(1, 6).map((unit, i) => ({ unit, exponent: 3 * (i + 1) }));
-
-/**
- * Builds the y-axis options for a plot drawn in `metric`: byte plots get a "B"
- * tick suffix and named decade ticks on a log scale, every other metric is a
- * plain count or ratio.
- */
-function build_metric_yaxis(metric: string, tickformat = "~s"): Partial<Plotly.LayoutAxis> {
-    const is_bytes = metric === "bytes";
-    return {
-        type: USE_LOG_SCALE ? "log" : "linear",
-        tickformat: USE_LOG_SCALE ? "" : tickformat,
-        ticksuffix: USE_LOG_SCALE || !is_bytes ? "" : "B",
-        tickvals: USE_LOG_SCALE && is_bytes ? BYTE_TICKS.map(({ exponent }) => 10 ** exponent) : undefined,
-        ticktext: USE_LOG_SCALE && is_bytes ? BYTE_TICKS.map(({ unit }) => unit) : undefined,
-    } as Partial<Plotly.LayoutAxis>;
+/** The y-axis of a plot drawn in `metric`, on the scale the page is set to. */
+function build_metric_yaxis(metric: PlotMetric): Partial<Plotly.LayoutAxis> {
+    return metric_yaxis(metric, USE_LOG_SCALE);
 }
 
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+/** One setting of the page: a control, and the URL parameter that keeps it. */
+interface Setting {
+    /** The parameter's name, which links carry; it is left out at the default. */
+    param: string;
+    /** Selects the control, or every radio button of one. */
+    control: string;
+    fallback: () => string;
+    /** The current value, as the parameter spells it. */
+    get: () => string;
+    /** Takes on a value of the parameter, or the default for any it does not know. */
+    set: (value: string | null) => void;
+    /** What the control calls each value, where it differs from the parameter. */
+    control_names?: Record<string, string>;
+    /** Brings the rest of the page in line, both on a change and when read from the URL. */
+    apply?: () => void;
+    /** Other parameters `apply` may have changed. */
+    also_changes?: string[];
+    /** Redraws what a change by the visitor affects. */
+    redraw: (dandiset_id: string) => void;
+}
+
+type SettingHooks = Pick<Setting, "param" | "control" | "control_names" | "apply" | "also_changes" | "redraw">;
+
+/** A setting that takes one of a closed set of values, the first of which is the default. */
+function choice<T extends string>(
+    setting: SettingHooks & { values: () => readonly T[]; get: () => T; set: (value: T) => void }
+): Setting {
+    const fallback = () => setting.values()[0];
+    return { ...setting, fallback, set: (value) => setting.set(one_of(value, setting.values(), fallback())) };
+}
+
+/** A choice between two values, held as whether the second is chosen. */
+function switch_between(
+    [first, second]: [string, string],
+    setting: SettingHooks & { get: () => boolean; set: (on: boolean) => void }
+): Setting {
+    return choice({
+        ...setting,
+        values: () => [first, second],
+        get: () => (setting.get() ? second : first),
+        set: (value) => setting.set(value === second),
+    });
+}
+
+const DEFAULT_TOP_N_DANDISETS = 8;
+
 /**
- * Reads all URL parameters and synchronizes them to the global state variables
- * and UI elements, without triggering any plot reloads.  Call this on initial
- * load and whenever the browser navigates back/forward.
+ * Every setting the page keeps in its URL; only the selected Dandiset, which
+ * the page has to wait for a list of, is handled apart.  They are read in this
+ * order, and `apply` may rely on the settings above its own.
  */
-function syncFromUrl() {
-    const params = new URLSearchParams(window.location.search);
-
-    // Log scale
-    const logScaleCheckbox = document.getElementById("log_scale") as HTMLInputElement | null;
-    if (logScaleCheckbox) {
-        USE_LOG_SCALE = params.get("log") === "true";
-        logScaleCheckbox.checked = USE_LOG_SCALE;
-    }
-
-    // Grid lines
-    const gridLinesCheckbox = document.getElementById("grid_lines") as HTMLInputElement | null;
-    if (gridLinesCheckbox) {
-        SHOW_GRID_LINES = params.get("grid") !== "false";
-        gridLinesCheckbox.checked = SHOW_GRID_LINES;
-    }
-
-    // Cumulative
-    const cumulativeCheckbox = document.getElementById("cumulative") as HTMLInputElement | null;
-    if (cumulativeCheckbox) {
-        USE_CUMULATIVE = params.get("cumulative") === "true";
-        cumulativeCheckbox.checked = USE_CUMULATIVE;
-    }
-
-    // Plot type (bar vs line) — independent for over-time and histogram
-    USE_OT_LINE_PLOT = params.get("ot_plot_type") === "line";
-    const otPlotTypeSelect = document.getElementById("ot_plot_type") as HTMLSelectElement | null;
-    if (otPlotTypeSelect) otPlotTypeSelect.value = USE_OT_LINE_PLOT ? "line" : "bar";
-
-    USE_HIST_LINE_PLOT = params.get("hist_plot_type") === "line";
-    const histPlotTypeSelect = document.getElementById("hist_plot_type") as HTMLSelectElement | null;
-    if (histPlotTypeSelect) histPlotTypeSelect.value = USE_HIST_LINE_PLOT ? "line" : "bar";
-
-    // Stacked vs overlay for grouped over-time plot (default: stacked)
-    USE_STACKED = params.get("stacked") !== "false";
-    const stackedSelect = document.getElementById("ot_stacked") as HTMLSelectElement | null;
-    if (stackedSelect) stackedSelect.value = USE_STACKED ? "stacked" : "overlay";
-
-    // Prefix (binary vs decimal)
-    const prefixSelector = document.getElementById("prefix") as HTMLSelectElement | null;
-    if (prefixSelector) {
-        USE_BINARY = params.get("prefix") === "binary";
-        prefixSelector.value = USE_BINARY ? "binary" : "decimal";
-    }
-
-    // Geo view
-    const urlMap = params.get("map");
-    const validGeoViews = ["regions", "points", "table", "aws", "gcp"];
-    GEO_VIEW = urlMap !== null && validGeoViews.includes(urlMap) ? urlMap : "regions";
-    const urlResolution = params.get("resolution");
-    GEO_RESOLUTION = urlResolution === "subdivisions" ? "subdivisions" : "countries";
-    const geoResolutionRadio = document.querySelector(`input[name="geo_resolution"][value="${GEO_RESOLUTION}"]`) as HTMLInputElement | null;
-    if (geoResolutionRadio) geoResolutionRadio.checked = true;
-    const geoRadio = document.querySelector(`input[name="geo_view"][value="${GEO_VIEW}"]`) as HTMLInputElement | null;
-    if (geoRadio) geoRadio.checked = true;
-    apply_geo_view_mode(GEO_VIEW);
-
-    // Over-time view (plot vs table)
-    USE_OVER_TIME_TABLE = params.get("over_time") === "table";
-    const overTimeValue = USE_OVER_TIME_TABLE ? "table" : "plot";
-    const overTimeRadio = document.querySelector(`input[name="over_time_view"][value="${overTimeValue}"]`) as HTMLInputElement | null;
-    if (overTimeRadio) overTimeRadio.checked = true;
-    apply_view_mode("over_time_plot", "over_time_table", USE_OVER_TIME_TABLE);
-    apply_over_time_group_by_visibility();
-    const validAggregations = ["daily", "weekly", "monthly", "yearly"];
-    const urlAggregation = params.get("aggregation");
-    TIME_AGGREGATION = urlAggregation !== null && validAggregations.includes(urlAggregation) ? urlAggregation : "daily";
-    const aggregationRadio = document.querySelector(`input[name="time_aggregation"][value="${TIME_AGGREGATION}"]`) as HTMLInputElement | null;
-    if (aggregationRadio) aggregationRadio.checked = true;
-
-    // Over-time group by
-    const groupBySelector = document.getElementById("over_time_group_by") as HTMLSelectElement | null;
-    if (groupBySelector) {
-        const urlGroupBy = params.get("group_by");
-        OVER_TIME_GROUP_BY = (urlGroupBy !== null && ["none", "dandisets", "asset_type"].includes(urlGroupBy)) ? urlGroupBy : "none";
-        groupBySelector.value = OVER_TIME_GROUP_BY;
-    }
-    apply_daily_aggregation_restriction();
-
-    // Plotted metric, independent for the over-time and histogram sections
-    OVER_TIME_METRIC = validate_plot_metric(params.get("ot_metric"), RAW_PLOT_METRICS);
-    apply_over_time_metric_visibility();
-
-    // Top N dandisets
-    const topNInput = document.getElementById("top_n_dandisets") as HTMLInputElement | null;
-    if (topNInput) {
-        const urlTopN = parseInt(params.get("top_n") ?? "", 10);
-        TOP_N_DANDISETS = (!isNaN(urlTopN) && urlTopN >= 1) ? urlTopN : 8;
-        topNInput.value = String(TOP_N_DANDISETS);
-    }
-
-    // Histogram view (plot vs table)
-    USE_HISTOGRAM_TABLE = params.get("histogram") === "table";
-    const histogramValue = USE_HISTOGRAM_TABLE ? "table" : "plot";
-    const histogramRadio = document.querySelector(`input[name="histogram_view"][value="${histogramValue}"]`) as HTMLInputElement | null;
-    if (histogramRadio) histogramRadio.checked = true;
-    apply_view_mode("histogram_plot", "histogram_table", USE_HISTOGRAM_TABLE);
-
+const SETTINGS: Setting[] = [
+    switch_between(["false", "true"], {
+        param: "log",
+        control: "#log_scale",
+        get: () => USE_LOG_SCALE,
+        set: (on) => { USE_LOG_SCALE = on; },
+        redraw: load_all_sections,
+    }),
+    switch_between(["true", "false"], {
+        param: "grid",
+        control: "#grid_lines",
+        get: () => !SHOW_GRID_LINES,
+        set: (off) => { SHOW_GRID_LINES = !off; },
+        redraw: (dandiset_id) => {
+            load_over_time_plot(dandiset_id);
+            load_histogram(dandiset_id);
+        },
+    }),
+    switch_between(["false", "true"], {
+        param: "cumulative",
+        control: "#cumulative",
+        get: () => USE_CUMULATIVE,
+        set: (on) => { USE_CUMULATIVE = on; },
+        redraw: load_all_sections,
+    }),
+    switch_between(["bar", "line"], {
+        param: "ot_plot_type",
+        control: "#ot_plot_type",
+        get: () => USE_OT_LINE_PLOT,
+        set: (line) => { USE_OT_LINE_PLOT = line; },
+        redraw: load_over_time_plot,
+    }),
+    switch_between(["bar", "line"], {
+        param: "hist_plot_type",
+        control: "#hist_plot_type",
+        get: () => USE_HIST_LINE_PLOT,
+        set: (line) => { USE_HIST_LINE_PLOT = line; },
+        redraw: load_histogram,
+    }),
+    // Whether the series of a grouped over-time plot are stacked or overlaid
+    switch_between(["true", "false"], {
+        param: "stacked",
+        control: "#ot_stacked",
+        control_names: { true: "stacked", false: "overlay" },
+        get: () => !USE_STACKED,
+        set: (overlay) => { USE_STACKED = !overlay; },
+        redraw: load_over_time_plot,
+    }),
+    switch_between(["decimal", "binary"], {
+        param: "prefix",
+        control: "#prefix",
+        get: () => USE_BINARY,
+        set: (binary) => { USE_BINARY = binary; },
+        redraw: (dandiset_id) => {
+            update_totals(dandiset_id);
+            load_all_sections(dandiset_id);
+        },
+    }),
+    choice({
+        param: "map",
+        control: 'input[name="geo_view"]',
+        values: () => GEO_VIEWS,
+        get: () => GEO_VIEW,
+        set: (view) => { GEO_VIEW = view; },
+        apply: () => apply_geo_view_mode(GEO_VIEW),
+        redraw: (dandiset_id) => {
+            // The tables are drawn whichever view is selected; only a map waits for its own
+            if (GEO_VIEW === "regions" || GEO_VIEW === "points") load_geography(dandiset_id);
+        },
+    }),
+    choice({
+        param: "resolution",
+        control: 'input[name="geo_resolution"]',
+        values: () => GEO_RESOLUTIONS,
+        get: () => GEO_RESOLUTION,
+        set: (resolution) => { GEO_RESOLUTION = resolution; },
+        redraw: (dandiset_id) => {
+            if (GEO_VIEW === "regions") load_geography(dandiset_id);
+        },
+    }),
+    switch_between(["plot", "table"], {
+        param: "over_time",
+        control: 'input[name="over_time_view"]',
+        get: () => USE_OVER_TIME_TABLE,
+        set: (table) => { USE_OVER_TIME_TABLE = table; },
+        apply: () => {
+            apply_view_mode("over_time_plot", "over_time_table", USE_OVER_TIME_TABLE);
+            apply_over_time_group_by_visibility();
+        },
+        redraw: () => resize_plot("over_time_plot"),
+    }),
+    choice({
+        param: "aggregation",
+        control: 'input[name="time_aggregation"]',
+        values: () => TIME_AGGREGATIONS,
+        get: () => TIME_AGGREGATION,
+        set: (aggregation) => { TIME_AGGREGATION = aggregation; },
+        redraw: load_over_time_plot,
+    }),
+    choice({
+        param: "group_by",
+        control: "#over_time_group_by",
+        values: () => OVER_TIME_GROUPINGS,
+        get: () => OVER_TIME_GROUP_BY,
+        set: (grouping) => { OVER_TIME_GROUP_BY = grouping; },
+        // Grouping by asset type rules out daily bins and every metric but bytes
+        apply: () => {
+            apply_daily_aggregation_restriction();
+            apply_over_time_metric_visibility();
+        },
+        also_changes: ["aggregation", "ot_metric"],
+        redraw: load_over_time_plot,
+    }),
+    choice({
+        param: "ot_metric",
+        control: "#over_time_metric",
+        values: () => RAW_PLOT_METRICS,
+        get: () => OVER_TIME_METRIC,
+        set: (metric) => { OVER_TIME_METRIC = metric; },
+        apply: apply_over_time_metric_visibility,
+        redraw: load_over_time_plot,
+    }),
+    {
+        param: "top_n",
+        control: "#top_n_dandisets",
+        fallback: () => String(DEFAULT_TOP_N_DANDISETS),
+        get: () => String(TOP_N_DANDISETS),
+        set: (value) => {
+            const count = parseInt(value ?? "", 10);
+            TOP_N_DANDISETS = count >= 1 ? count : DEFAULT_TOP_N_DANDISETS;
+        },
+        redraw: (dandiset_id) => {
+            if (OVER_TIME_GROUP_BY === "dandisets") load_over_time_plot(dandiset_id);
+        },
+    },
+    switch_between(["plot", "table"], {
+        param: "histogram",
+        control: 'input[name="histogram_view"]',
+        get: () => USE_HISTOGRAM_TABLE,
+        set: (table) => { USE_HISTOGRAM_TABLE = table; },
+        apply: () => apply_view_mode("histogram_plot", "histogram_table", USE_HISTOGRAM_TABLE),
+        redraw: () => {
+            resize_plot("histogram_plot");
+            apply_histogram_metric_visibility();
+        },
+    }),
     // Which metrics are on offer, and which of them is the default, both follow
     // the current selection; apply_histogram_metric_visibility() re-resolves
     // this once the Dandiset list has arrived and a selection is made.
-    const histogram_is_archive = histogram_shows_dandisets();
-    HISTOGRAM_METRIC = validate_plot_metric(
-        params.get("hist_metric"),
-        histogram_metrics_for(histogram_is_archive),
-        default_histogram_metric(histogram_is_archive)
-    );
-    apply_histogram_metric_visibility();
+    choice({
+        param: "hist_metric",
+        control: "#histogram_metric",
+        values: () => histogram_metrics_for(histogram_shows_dandisets()),
+        get: () => HISTOGRAM_METRIC,
+        set: (metric) => { HISTOGRAM_METRIC = metric; },
+        apply: apply_histogram_metric_visibility,
+        redraw: load_histogram,
+    }),
+    switch_between(["true", "false"], {
+        param: "ignore_testing",
+        control: "#ignore_testing_dandisets",
+        get: () => !IGNORE_TESTING_DANDISETS,
+        set: (include) => { IGNORE_TESTING_DANDISETS = !include; },
+        apply: apply_ignore_testing_visibility,
+        redraw: load_histogram,
+    }),
+];
 
-    // Ignore testing Dandisets
-    const ignoreTestingCheckbox = document.getElementById("ignore_testing_dandisets") as HTMLInputElement | null;
-    if (ignoreTestingCheckbox) {
-        IGNORE_TESTING_DANDISETS = params.get("ignore_testing") !== "false";
-        ignoreTestingCheckbox.checked = IGNORE_TESTING_DANDISETS;
-    }
-    apply_ignore_testing_visibility();
+type SettingControl = HTMLInputElement | HTMLSelectElement;
+
+/** Takes a setting's new value on, and shows it on its control and the rest of the page. */
+function apply_setting(setting: Setting, value: string | null): void {
+    setting.set(value);
+    const shown = setting.control_names?.[setting.get()] ?? setting.get();
+    document.querySelectorAll<SettingControl>(setting.control).forEach((control) => {
+        if (control instanceof HTMLInputElement && control.type === "checkbox") control.checked = shown === "true";
+        else if (control instanceof HTMLInputElement && control.type === "radio") control.checked = control.value === shown;
+        else control.value = shown;
+    });
+    setting.apply?.();
+}
+
+/**
+ * Reads every setting from the URL, without redrawing any plot.  Called on
+ * initial load and whenever the browser navigates back/forward.
+ */
+function sync_from_url() {
+    const params = new URLSearchParams(window.location.search);
+    SETTINGS.forEach((setting) => apply_setting(setting, params.get(setting.param)));
+}
+
+/** Answers a visitor's change of a setting's control: applies it, keeps it in the URL and redraws. */
+function change_setting(setting: Setting, control: SettingControl): void {
+    const chosen = control instanceof HTMLInputElement && control.type === "checkbox" ? String(control.checked) : control.value;
+    const named = Object.entries(setting.control_names ?? {}).find(([, name]) => name === chosen);
+    apply_setting(setting, named ? named[0] : chosen);
+
+    const params = new URLSearchParams(window.location.search);
+    const also_changed = (setting.also_changes ?? []).flatMap((param) => SETTINGS.filter((other) => other.param === param));
+    [setting, ...also_changed].forEach((changed) => set_url_param(params, changed.param, changed.get(), changed.fallback()));
+    push_url_params(params);
+
+    setting.redraw(selected_dandiset_id());
 }
 
 /**
@@ -704,7 +857,7 @@ function syncFromUrl() {
 function apply_ignore_testing_visibility() {
     const container = document.getElementById("hist_ignore_testing_container");
     if (!container) return;
-    const selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+    const selector = element_by_id<HTMLSelectElement>("dandiset_selector");
     const is_archive = !selector || selector.value === "archive";
     container.style.display = is_archive ? "" : "none";
 }
@@ -717,7 +870,7 @@ function push_url_params(params: URLSearchParams): void {
 
 /** The Dandiset selector's current value, or "" while it has none. */
 function selected_dandiset_id(): string {
-    return (document.getElementById("dandiset_selector") as HTMLSelectElement | null)?.value ?? "";
+    return element_by_id<HTMLSelectElement>("dandiset_selector")?.value ?? "";
 }
 
 /** Redraws every section for a selection, returning one promise per section. */
@@ -725,8 +878,8 @@ function load_all_sections(dandiset_id: string): Promise<void>[] {
     return [
         load_over_time_plot(dandiset_id),
         load_histogram(dandiset_id),
-        load_cloud_histograms(dandiset_id),
-        load_geographic_heatmap(dandiset_id),
+        load_cloud_tables(dandiset_id),
+        load_geography(dandiset_id),
     ];
 }
 
@@ -735,7 +888,7 @@ function load_all_sections(dandiset_id: string): Promise<void>[] {
  * Clicking the button toggles the panel; clicking outside or pressing Escape
  * closes it.
  */
-function setupSettingsPanel(btnId: string, panelId: string): void {
+function setup_settings_panel(btnId: string, panelId: string): void {
     const btn = document.getElementById(btnId);
     const panel = document.getElementById(panelId);
     if (!btn || !panel) return;
@@ -766,276 +919,23 @@ window.addEventListener("load", () => {
     // Theme toggle button
     const themeToggleBtn = document.getElementById("theme_toggle_btn");
     if (themeToggleBtn) {
-        themeToggleBtn.addEventListener("click", toggleTheme);
+        themeToggleBtn.addEventListener("click", toggle_theme);
     }
 
     // Settings panels (gear wheels) open/close
-    setupSettingsPanel("settings_btn", "settings_panel");
-    setupSettingsPanel("ot_settings_btn", "ot_settings_panel");
-    setupSettingsPanel("hist_settings_btn", "hist_settings_panel");
+    setup_settings_panel("settings_btn", "settings_panel");
+    setup_settings_panel("ot_settings_btn", "ot_settings_panel");
+    setup_settings_panel("hist_settings_btn", "hist_settings_panel");
 
-    // Add event listener for log scale checkbox
-    const logScaleCheckbox = document.getElementById("log_scale");
-    if (logScaleCheckbox) {
-        logScaleCheckbox.addEventListener("change", () => {
-            USE_LOG_SCALE = (logScaleCheckbox as HTMLInputElement).checked;
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "log", String(USE_LOG_SCALE), "false");
-            push_url_params(params);
-
-            load_all_sections(selected_dandiset_id());
-        });
-    }
-
-    // Add event listener for the grid lines checkbox
-    const gridLinesCheckbox = document.getElementById("grid_lines");
-    if (gridLinesCheckbox) {
-        gridLinesCheckbox.addEventListener("change", () => {
-            SHOW_GRID_LINES = (gridLinesCheckbox as HTMLInputElement).checked;
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "grid", String(SHOW_GRID_LINES), "true");
-            push_url_params(params);
-
-            const selected_dandiset = selected_dandiset_id();
-            load_over_time_plot(selected_dandiset);
-            load_histogram(selected_dandiset);
-        });
-    }
-
-    // Add event listener for cumulative totals
-    const cumulativeCheckbox = document.getElementById("cumulative");
-    if (cumulativeCheckbox) {
-        cumulativeCheckbox.addEventListener("change", () => {
-            USE_CUMULATIVE = (cumulativeCheckbox as HTMLInputElement).checked;
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "cumulative", String(USE_CUMULATIVE), "false");
-            push_url_params(params);
-
-            load_all_sections(selected_dandiset_id());
-        });
-    }
-
-    // Add event listener for over-time plot type toggle (bar vs line)
-    const otPlotTypeSelect = document.getElementById("ot_plot_type");
-    if (otPlotTypeSelect) {
-        otPlotTypeSelect.addEventListener("change", () => {
-            USE_OT_LINE_PLOT = (otPlotTypeSelect as HTMLSelectElement).value === "line";
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "ot_plot_type", (otPlotTypeSelect as HTMLSelectElement).value, "bar");
-            push_url_params(params);
-
-            load_over_time_plot(selected_dandiset_id());
-        });
-    }
-
-    // Add event listener for stacked vs overlay toggle
-    const stackedSelect = document.getElementById("ot_stacked");
-    if (stackedSelect) {
-        stackedSelect.addEventListener("change", () => {
-            USE_STACKED = (stackedSelect as HTMLSelectElement).value === "stacked";
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "stacked", String(USE_STACKED), "true");
-            push_url_params(params);
-
-            load_over_time_plot(selected_dandiset_id());
-        });
-    }
-
-    // Add event listener for histogram plot type toggle (bar vs line)
-    const histPlotTypeSelect = document.getElementById("hist_plot_type");
-    if (histPlotTypeSelect) {
-        histPlotTypeSelect.addEventListener("change", () => {
-            USE_HIST_LINE_PLOT = (histPlotTypeSelect as HTMLSelectElement).value === "line";
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "hist_plot_type", (histPlotTypeSelect as HTMLSelectElement).value, "bar");
-            push_url_params(params);
-
-            load_histogram(selected_dandiset_id());
-        });
-    }
-
-    // Add event listener for binary/decimal toggle
-    const prefix_selector = document.getElementById("prefix");
-    if (prefix_selector) {
-        prefix_selector.addEventListener("change", () => {
-            USE_BINARY = (prefix_selector as HTMLSelectElement).value === "binary";
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "prefix", (prefix_selector as HTMLSelectElement).value, "decimal");
-            push_url_params(params);
-
-            const selected_dandiset = selected_dandiset_id();
-            update_totals(selected_dandiset);
-            load_all_sections(selected_dandiset);
-        });
-    }
-
-    // Add event listener for over-time view radio toggle (Plot vs Table)
-    const overTimeViewRadios = document.querySelectorAll('input[name="over_time_view"]');
-    overTimeViewRadios.forEach((radio) => {
-        radio.addEventListener("change", () => {
-            USE_OVER_TIME_TABLE = (radio as HTMLInputElement).value === "table";
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "over_time", (radio as HTMLInputElement).value, "plot");
-            push_url_params(params);
-
-            apply_view_mode("over_time_plot", "over_time_table", USE_OVER_TIME_TABLE);
-            resize_plot("over_time_plot");
-            apply_over_time_group_by_visibility();
-            apply_over_time_metric_visibility();
+    SETTINGS.forEach((setting) => {
+        document.querySelectorAll<SettingControl>(setting.control).forEach((control) => {
+            control.addEventListener("change", () => change_setting(setting, control));
         });
     });
-
-    // Add event listener for the over-time metric selector
-    const otMetricSelect = document.getElementById("over_time_metric");
-    if (otMetricSelect) {
-        otMetricSelect.addEventListener("change", () => {
-            OVER_TIME_METRIC = (otMetricSelect as HTMLSelectElement).value;
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "ot_metric", OVER_TIME_METRIC, "bytes");
-            push_url_params(params);
-
-            load_over_time_plot(selected_dandiset_id());
-        });
-    }
-
-    // Add event listener for histogram view radio toggle (Plot vs Table)
-    const histogramViewRadios = document.querySelectorAll('input[name="histogram_view"]');
-    histogramViewRadios.forEach((radio) => {
-        radio.addEventListener("change", () => {
-            USE_HISTOGRAM_TABLE = (radio as HTMLInputElement).value === "table";
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "histogram", (radio as HTMLInputElement).value, "plot");
-            push_url_params(params);
-
-            apply_view_mode("histogram_plot", "histogram_table", USE_HISTOGRAM_TABLE);
-            resize_plot("histogram_plot");
-            apply_histogram_metric_visibility();
-        });
-    });
-
-    // Add event listener for the histogram metric selector
-    const histMetricSelect = document.getElementById("histogram_metric");
-    if (histMetricSelect) {
-        histMetricSelect.addEventListener("change", () => {
-            HISTOGRAM_METRIC = (histMetricSelect as HTMLSelectElement).value;
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "hist_metric", HISTOGRAM_METRIC, default_histogram_metric(histogram_shows_dandisets()));
-            push_url_params(params);
-
-            load_histogram(selected_dandiset_id());
-        });
-    }
-
-    // Add event listener for the "Ignore testing datasets" checkbox
-    const ignoreTestingCheckbox = document.getElementById("ignore_testing_dandisets");
-    if (ignoreTestingCheckbox) {
-        ignoreTestingCheckbox.addEventListener("change", () => {
-            IGNORE_TESTING_DANDISETS = (ignoreTestingCheckbox as HTMLInputElement).checked;
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "ignore_testing", String(IGNORE_TESTING_DANDISETS), "true");
-            push_url_params(params);
-
-            load_histogram(selected_dandiset_id());
-        });
-    }
-
-    // Add event listener for time aggregation radio toggle (Daily / Weekly / Monthly / Yearly)
-    const timeAggregationRadios = document.querySelectorAll('input[name="time_aggregation"]');
-    timeAggregationRadios.forEach((radio) => {
-        radio.addEventListener("change", () => {
-            TIME_AGGREGATION = (radio as HTMLInputElement).value;
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "aggregation", TIME_AGGREGATION, "daily");
-            push_url_params(params);
-
-            load_over_time_plot(selected_dandiset_id());
-        });
-    });
-
-    // Add event listener for the single geo view toggle (Regions / Points / Table / AWS / GCP)
-    const geoViewRadios = document.querySelectorAll('input[name="geo_view"]');
-    geoViewRadios.forEach((radio) => {
-        radio.addEventListener("change", () => {
-            GEO_VIEW = (radio as HTMLInputElement).value;
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "map", GEO_VIEW, "regions");
-            push_url_params(params);
-
-            apply_geo_view_mode(GEO_VIEW);
-
-            // Re-render the map only when a map mode is selected
-            if (GEO_VIEW === "regions" || GEO_VIEW === "points") {
-                load_geographic_heatmap(selected_dandiset_id());
-            }
-        });
-    });
-
-    // Add event listener for the map's detail toggle (Countries / Subdivisions)
-    document.querySelectorAll('input[name="geo_resolution"]').forEach((radio) => {
-        radio.addEventListener("change", () => {
-            GEO_RESOLUTION = (radio as HTMLInputElement).value;
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "resolution", GEO_RESOLUTION, "countries");
-            push_url_params(params);
-
-            if (GEO_VIEW === "regions") load_geographic_heatmap(selected_dandiset_id());
-        });
-    });
-
-    // Add event listener for over-time group-by selector
-    const groupBySelector = document.getElementById("over_time_group_by");
-    if (groupBySelector) {
-        groupBySelector.addEventListener("change", () => {
-            OVER_TIME_GROUP_BY = (groupBySelector as HTMLSelectElement).value;
-            apply_daily_aggregation_restriction();
-            apply_over_time_metric_visibility();
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "group_by", OVER_TIME_GROUP_BY, "none");
-            setUrlParam(params, "aggregation", TIME_AGGREGATION, "daily");
-            setUrlParam(params, "ot_metric", OVER_TIME_METRIC, "bytes");
-            push_url_params(params);
-
-            load_over_time_plot(selected_dandiset_id());
-        });
-    }
-
-    // Add event listener for top-N dandisets setting
-    const topNInput = document.getElementById("top_n_dandisets");
-    if (topNInput) {
-        topNInput.addEventListener("change", () => {
-            const val = parseInt((topNInput as HTMLInputElement).value, 10);
-            TOP_N_DANDISETS = (!isNaN(val) && val >= 1) ? val : 8;
-            (topNInput as HTMLInputElement).value = String(TOP_N_DANDISETS);
-
-            const params = new URLSearchParams(window.location.search);
-            setUrlParam(params, "top_n", String(TOP_N_DANDISETS), "8");
-            push_url_params(params);
-
-            if (OVER_TIME_GROUP_BY === "dandisets") {
-                load_over_time_plot(selected_dandiset_id());
-            }
-        });
-    }
 });
 
 // Add an event listener for window resize
-window.addEventListener("resize", resizePlots);
+window.addEventListener("resize", resize_plots);
 
 /**
  * Re-sizes a rendered Plotly graph to its container, doing nothing when the
@@ -1044,7 +944,7 @@ window.addEventListener("resize", resizePlots);
  * again, since one drawn while hidden falls back to Plotly's default size.
  */
 function resize_plot(plot_id: string): void {
-    const el = document.getElementById(plot_id) as Plotly.PlotlyHTMLElement | null;
+    const el = element_by_id<Plotly.PlotlyHTMLElement>(plot_id);
     if (el && (el as any).data && el.offsetParent !== null) {
         Plotly.Plots.resize(el);
     }
@@ -1072,7 +972,7 @@ function maplibre_map(plot_element: HTMLElement | null): MapLibreMap | undefined
     return (plot_element as any)?._fullLayout?.map?._subplot?.map;
 }
 
-function resizePlots() {
+function resize_plots() {
     const plotIds = ["over_time_plot", "histogram_plot", "geography_heatmap"];
     plotIds.forEach(resize_plot);
 
@@ -1087,7 +987,7 @@ function resizePlots() {
 
 // Only the points map plots these, and it waits on this rather than racing it:
 // a map drawn before the coordinates arrive would drop every marker it has.
-const REGION_COORDINATES_PROMISE: Promise<void> = fetchWithRetry(REGION_CODES_TO_LATITUDE_LONGITUDE_URL)
+const REGION_COORDINATES_PROMISE: Promise<void> = fetch_with_retry(REGION_CODES_TO_LATITUDE_LONGITUDE_URL)
     .then((response) => response.text())
     .then((data) => {
         // An empty document parses to nothing at all; the lookup stays an object
@@ -1103,7 +1003,7 @@ const REGION_COORDINATES_PROMISE: Promise<void> = fetchWithRetry(REGION_CODES_TO
 // and initial plots are only rendered once BOTH have resolved. This prevents a race
 // condition where update_totals("archive") is called before ALL_DANDISET_TOTALS["archive"]
 // has been populated.
-const archiveTotalsPromise = fetchWithRetry(ARCHIVE_TOTALS_URL)
+const archiveTotalsPromise = fetch_with_retry(ARCHIVE_TOTALS_URL)
     .then((response) => response.text())
     .then((archive_totals_text) => {
         ALL_DANDISET_TOTALS["archive"] = JSON.parse(archive_totals_text);
@@ -1117,7 +1017,7 @@ const archiveTotalsPromise = fetchWithRetry(ARCHIVE_TOTALS_URL)
         }
     });
 
-const allDandisetTotalsPromise = fetchWithRetry(ALL_DANDISET_TOTALS_URL)
+const allDandisetTotalsPromise = fetch_with_retry(ALL_DANDISET_TOTALS_URL)
     .then((response) => response.text())
     .then((all_dandiset_totals_text) => {
         Object.assign(ALL_DANDISET_TOTALS, JSON.parse(all_dandiset_totals_text));
@@ -1170,7 +1070,7 @@ Promise.all([
         // if (in edge cases such as Service Worker caching) the fetch resolved
         // before DOMContentLoaded, this call ensures the URL-driven settings
         // are applied before any plot is rendered for the first time.
-        syncFromUrl();
+        sync_from_url();
 
         const dandiset_ids = Object.keys(ALL_DANDISET_TOTALS);
         dandiset_ids.sort((a, b) => {
@@ -1186,7 +1086,7 @@ Promise.all([
             return a.localeCompare(b);
         });
 
-        const selector = document.getElementById("dandiset_selector") as HTMLSelectElement | null;
+        const selector = element_by_id<HTMLSelectElement>("dandiset_selector");
 
         if (!selector) {
             throw new Error("Dropdown element not found on main page.");
@@ -1200,11 +1100,11 @@ Promise.all([
         });
 
         // Normalize a raw dandiset ID to a valid selection, falling back to "archive"
-        const validateDandisetId = (raw: string | null) => (raw && dandiset_ids.includes(raw) ? raw : "archive");
+        const validate_dandiset_id = (raw: string | null) => (raw && dandiset_ids.includes(raw) ? raw : "archive");
 
         // Update the selector and reload all plots/totals for the given dandiset ID
-        const setSelectedDandiset = (rawId: string | null) => {
-            const id = validateDandisetId(rawId);
+        const set_selected_dandiset = (rawId: string | null) => {
+            const id = validate_dandiset_id(rawId);
             selector.value = id;
             apply_over_time_group_by_visibility();
             apply_over_time_metric_visibility();
@@ -1218,7 +1118,7 @@ Promise.all([
         // Check URL for a dandiset parameter and load initial plots
         const urlParams = new URLSearchParams(window.location.search);
         const initialHash = window.location.hash;
-        const initialPromises = setSelectedDandiset(urlParams.get("dandiset"));
+        const initialPromises = set_selected_dandiset(urlParams.get("dandiset"));
 
         // Once all initial plots have rendered, re-scroll to the URL hash anchor so
         // that async data loading (which expands the page) doesn't leave the user at
@@ -1232,12 +1132,12 @@ Promise.all([
         }
 
         // Update the plots and URL when a new Dandiset ID is selected
-        selector.addEventListener("change", (event) => {
-            const id = (event.target as HTMLSelectElement).value;
+        selector.addEventListener("change", () => {
+            const id = selector.value;
             // Applied before the URL is written, since the selection decides
             // which metrics the histogram offers and which of them is its
             // default — both of which the "hist_metric" parameter is relative to.
-            setSelectedDandiset(id);
+            set_selected_dandiset(id);
 
             const params = new URLSearchParams(window.location.search);
             if (id === "archive") {
@@ -1245,15 +1145,15 @@ Promise.all([
             } else {
                 params.set("dandiset", id);
             }
-            setUrlParam(params, "hist_metric", HISTOGRAM_METRIC, default_histogram_metric(id === "archive"));
+            set_url_param(params, "hist_metric", HISTOGRAM_METRIC, default_histogram_metric(id === "archive"));
             push_url_params(params);
         });
 
         // Handle browser back/forward navigation
         window.addEventListener("popstate", () => {
             const params = new URLSearchParams(window.location.search);
-            syncFromUrl();
-            setSelectedDandiset(params.get("dandiset"));
+            sync_from_url();
+            set_selected_dandiset(params.get("dandiset"));
         });
     })
     .catch((error) => {
@@ -1269,7 +1169,7 @@ Promise.all([
 // Points the source-data link beside the Dandiset selector at the GitHub
 // folder containing all summary tables for the current selection.
 function update_dandiset_data_link(dandiset_id: string) {
-    const link = document.getElementById("dandiset_data_link") as HTMLAnchorElement | null;
+    const link = element_by_id<HTMLAnchorElement>("dandiset_data_link");
     if (!link) return;
     const { folder } = derive_data_source_urls(`${BASE_TSV_URL}/${dandiset_id}/by_day.tsv`);
     if (folder) link.href = folder;
@@ -1371,8 +1271,8 @@ function attach_legend_tooltips(plot_element_id: string, label_to_tooltip: Recor
     const el = document.getElementById(plot_element_id);
     if (!el) return;
 
-    function inject_titles() {
-        el!.querySelectorAll(".legendtext").forEach((text_el) => {
+    const inject_titles = () => {
+        el.querySelectorAll(".legendtext").forEach((text_el) => {
             const desc = label_to_tooltip[text_el.textContent!];
             if (!desc) return;
             const group = text_el.closest(".traces");
@@ -1384,7 +1284,7 @@ function attach_legend_tooltips(plot_element_id: string, label_to_tooltip: Recor
             title_el.textContent = desc;
             group.appendChild(title_el);
         });
-    }
+    };
 
     inject_titles();
     // `el.on()` is Plotly's own event-emitter API (added to the graph div by
@@ -1393,152 +1293,19 @@ function attach_legend_tooltips(plot_element_id: string, label_to_tooltip: Recor
 }
 
 /**
- * Returns the largest value the y-axis has to accommodate, which sets the unit
- * the plot is effectively drawn in: the per-x stacked total when traces are
- * stacked on top of one another, otherwise the largest single trace value.
- */
-function peak_plotted_value(traces: Array<{ x: unknown; y: unknown }>, stacked: boolean): number {
-    const series = traces.map((t) => ({ x: t.x as string[], y: t.y as number[] }));
-    if (series.length === 0) return 0;
-    if (!stacked) {
-        return series.reduce((max, s) => s.y.reduce((m, v) => (v > m ? v : m), max), 0);
-    }
-    const totals = new Map<string, number>();
-    series.forEach((s) => s.x.forEach((x, i) => totals.set(x, (totals.get(x) ?? 0) + (s.y[i] || 0))));
-    return Array.from(totals.values()).reduce((m, v) => (v > m ? v : m), 0);
-}
-
-/**
- * Builds the over-time plot's title, naming the unit the y-axis is effectively
- * in (e.g. "TB per day", or "Views per day" when views are plotted) rather than
- * the generic "Usage".  `peak_value` is the largest plotted value, which
- * determines that unit for the byte metric.
- */
-function build_over_time_title(aggregation: string, peak_value: number): string {
-    const bin_suffixes: Record<string, string> = {
-        daily:   "per day",
-        weekly:  "per week",
-        monthly: "per month",
-        yearly:  "per year",
-    };
-    return `${metric_unit_label(OVER_TIME_METRIC, peak_value, USE_BINARY)} ${bin_suffixes[aggregation]}`;
-}
-
-const OVER_TIME_YAXIS_TITLES: Record<string, string> = {
-    bytes:     "Data transferred",
-    views:     "Streaming views",
-    downloads: "Download counts",
-};
-
-const OVER_TIME_XAXIS_TITLES: Record<string, string> = {
-    monthly: "Month",
-    yearly:  "Year",
-};
-
-/**
- * Builds the shared layout options used by both single-series and grouped
- * over-time plots.  `peak_value` is the largest plotted value; it names the
- * unit in the title (see build_over_time_title).
+ * The layout both the single-series and the grouped over-time plots share, for
+ * the page's settings and theme.  `peak_value` is the largest plotted value.
  */
 function build_over_time_layout(dates: string[], peak_value: number): Partial<Plotly.Layout> {
-    const tick_formats: Record<string, string> = {
-        daily:   "%Y-%m-%d",
-        weekly:  "%Y-%m-%d",
-        monthly: "%Y-%m",
-        yearly:  "%Y",
-    };
-
-    const xaxis: Partial<Plotly.LayoutAxis> = {
-        automargin: true,
-        title: { text: OVER_TIME_XAXIS_TITLES[TIME_AGGREGATION] ?? "Date", standoff: 12 },
-        tickformat: tick_formats[TIME_AGGREGATION],
-    };
-
-    const layout = applyTheme({
-        bargap: 0,
-        title: {
-            text: USE_CUMULATIVE
-                ? `Total ${OVER_TIME_METRIC === "bytes" ? "data transferred" : (METRIC_LABELS[OVER_TIME_METRIC] ?? OVER_TIME_METRIC).toLowerCase()} to date`
-                : build_over_time_title(TIME_AGGREGATION, peak_value),
-            font: { size: 24 }
-        },
-        xaxis,
-        yaxis: {
-            ...build_metric_yaxis(OVER_TIME_METRIC, "s"),
-            automargin: true,
-            title: {
-                // A log axis is easy to misread as a linear one, its ticks
-                // aside, so the title says so.
-                text:
-                    (OVER_TIME_YAXIS_TITLES[OVER_TIME_METRIC] ?? METRIC_LABELS[OVER_TIME_METRIC] ?? OVER_TIME_METRIC) +
-                    (USE_LOG_SCALE ? " (log scale)" : ""),
-                standoff: 12,
-            },
-        },
-    });
-
-    // For cumulative views, remove range gaps so the display is continuous
-    if (USE_CUMULATIVE && dates.length > 0) {
-        if (TIME_AGGREGATION === "daily") {
-            const date_set = new Set(dates);
-            const date_objects = dates.map(d => new Date(d + "T00:00:00Z"));
-            const min_date = new Date(Math.min(...date_objects.map(d => d.getTime())));
-            const max_date = new Date(Math.max(...date_objects.map(d => d.getTime())));
-            const all_dates: string[] = [];
-            for (let d = new Date(min_date); d <= max_date; d.setDate(d.getDate() + 1)) {
-                all_dates.push(d.toISOString().slice(0, 10));
-            }
-            xaxis.rangebreaks = [{ values: all_dates.filter(d => !date_set.has(d)) }];
-        } else if (TIME_AGGREGATION === "weekly") {
-            // dates are "YYYY-MM-DD" (Mondays); keep only those, remove all other days
-            const week_set = new Set(dates);
-            const date_objects = dates.map(d => new Date(d + "T00:00:00Z"));
-            const min_date = new Date(Math.min(...date_objects.map(d => d.getTime())));
-            const max_date = new Date(Math.max(...date_objects.map(d => d.getTime())));
-            // Extend to end of last week (Sunday)
-            const end_date = new Date(max_date);
-            end_date.setUTCDate(end_date.getUTCDate() + 6);
-            const all_days = days_between(min_date, end_date);
-            xaxis.rangebreaks = [{ values: all_days.filter(d => !week_set.has(d)) }];
-        } else if (TIME_AGGREGATION === "monthly") {
-            // dates are "YYYY-MM" (month bin keys); map to "YYYY-MM-01" for Date operations
-            const month_starts = new Set(dates.map(d => d + "-01"));
-            const date_objects = dates.map(d => new Date(d + "-01T00:00:00Z"));
-            const min_date = new Date(Math.min(...date_objects.map(d => d.getTime())));
-            const max_date = new Date(Math.max(...date_objects.map(d => d.getTime())));
-            // Extend to last day of the final month
-            const end_date = new Date(max_date);
-            end_date.setUTCMonth(end_date.getUTCMonth() + 1);
-            end_date.setUTCDate(0);
-            const all_days = days_between(min_date, end_date);
-            xaxis.rangebreaks = [{ values: all_days.filter(d => !month_starts.has(d)) }];
-        }
-    }
-
-    return layout;
-}
-
-// The gray of the series holding what the named ones of a grouping leave over.
-const REMAINDER_COLOR = "rgba(150,150,150,0.7)";
-
-/**
- * How one series of a grouped over-time plot is drawn: as bars, or as lines
- * that are either stacked or each filled down to zero with `fill_color`.
- */
-function grouped_trace_style(color: string, fill_color: string) {
-    if (!USE_OT_LINE_PLOT) return { type: "bar", marker: { color } };
-    return {
-        type: "scatter", mode: "lines", line: { color },
-        ...(USE_STACKED ? { stackgroup: "one" } : { fill: "tozeroy", fillcolor: fill_color }),
-    };
-}
-
-/** How the only series of a plot is drawn, in the theme's accent color. */
-function single_trace_style(line_plot: boolean) {
-    const color = getTheme().accent;
-    return line_plot
-        ? { type: "scatter", mode: "lines", line: { color }, fill: "tozeroy", fillcolor: color_with_alpha(color, 0.2) }
-        : { type: "bar", marker: { color } };
+    return apply_theme(
+        over_time_layout(dates, peak_value, {
+            metric: OVER_TIME_METRIC,
+            aggregation: TIME_AGGREGATION,
+            cumulative: USE_CUMULATIVE,
+            log_scale: USE_LOG_SCALE,
+            binary: USE_BINARY,
+        })
+    );
 }
 
 // How a failed request is worded in the console.
@@ -1561,7 +1328,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
     // Clear any locked height from the previous dandiset to avoid a stale gap
     const over_time_el = document.getElementById(plot_element_id);
-    const section_el = (over_time_el && over_time_el.closest('.view-section')) as HTMLElement | null;
+    const section_el = over_time_el?.closest<HTMLElement>('.view-section') ?? null;
     if (section_el) section_el.style.minHeight = "";
 
     // ── Grouped mode: overlay asset types ────────────────────────────────────
@@ -1581,26 +1348,23 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 // Data is weekly; treat "daily" aggregation as weekly since no finer data exists
                 const effective_aggregation = TIME_AGGREGATION === "daily" ? "weekly" : TIME_AGGREGATION;
 
-                const bin_label_prefix: Record<string, string> = {
-                    weekly: "Week of ", monthly: "Month: ", yearly: "Year: ",
-                };
 
                 const all_dates_for_layout: string[] = [];
 
                 const plot_info = asset_types.map((type, i) => {
                     const raw_bytes = series_map.get(type) ?? [];
                     const agg = aggregate_by_timebin(raw_dates, raw_bytes, effective_aggregation);
-                    const plot_data = USE_CUMULATIVE ? make_cumulative(agg.bytes_sent) : agg.bytes_sent;
+                    const plot_data = USE_CUMULATIVE ? make_cumulative(agg.values) : agg.values;
                     const human_readable = plot_data.map((b) => format_bytes(b));
                     const color = DANDISET_BAR_COLORS[i % DANDISET_BAR_COLORS.length];
                     all_dates_for_layout.push(...agg.dates);
                     return {
-                        ...grouped_trace_style(color, color_with_alpha(color, 0.2)),
+                        ...grouped_trace_style(color, 0.2, USE_OT_LINE_PLOT, USE_STACKED),
                         name: type,
                         x: agg.dates,
                         y: plot_data,
                         text: agg.dates.map((date, idx) =>
-                            `${type}<br>${bin_label_prefix[effective_aggregation]}${date}<br>${human_readable[idx]}`
+                            `${type}<br>${TIME_BINS[effective_aggregation].hover_prefix}${date}<br>${human_readable[idx]}`
                         ),
                         textposition: "none",
                         hoverinfo: "text",
@@ -1621,15 +1385,15 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     // than leaving an always-empty entry in the legend
                     if (undetermined_weekly.some((bytes) => bytes > 0)) {
                         const agg_other = aggregate_by_timebin(raw_dates, undetermined_weekly, effective_aggregation);
-                        const other_y = USE_CUMULATIVE ? make_cumulative(agg_other.bytes_sent) : agg_other.bytes_sent;
+                        const other_y = USE_CUMULATIVE ? make_cumulative(agg_other.values) : agg_other.values;
                         const other_human_readable = other_y.map((b) => format_bytes(b));
                         plot_info.push({
-                            ...grouped_trace_style(REMAINDER_COLOR, color_with_alpha(REMAINDER_COLOR, 0.15)),
+                            ...grouped_trace_style(REMAINDER_COLOR, 0.15, USE_OT_LINE_PLOT, USE_STACKED),
                             name: "Undetermined file types",
                             x: agg_other.dates,
                             y: other_y,
                             text: agg_other.dates.map((date, idx) =>
-                                `Undetermined file types<br>${bin_label_prefix[effective_aggregation]}${date}<br>${other_human_readable[idx]}`
+                                `Undetermined file types<br>${TIME_BINS[effective_aggregation].hover_prefix}${date}<br>${other_human_readable[idx]}`
                             ),
                             textposition: "none",
                             hoverinfo: "text",
@@ -1647,7 +1411,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
                 // Override title for "daily" since we show weekly granularity
                 if (!USE_OT_LINE_PLOT && TIME_AGGREGATION === "daily") {
-                    (layout.title as Partial<Plotly.DataTitle>).text = build_over_time_title("weekly", peak_bytes);
+                    (layout.title as Partial<Plotly.DataTitle>).text = over_time_title(OVER_TIME_METRIC, "weekly", peak_bytes, USE_BINARY);
                 }
 
                 Plotly.newPlot(plot_element_id, plot_info as Plotly.Data[], layout, PLOTLY_CONFIG);
@@ -1656,35 +1420,28 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
                 // Table: show total bytes per time bin (sum across all asset types)
                 const agg_total = aggregate_by_timebin(raw_dates, total_bytes, effective_aggregation);
-                const per_bin_titles: Record<string, string> = {
-                    weekly: "Usage per week",
-                    monthly: "Usage per month", yearly: "Usage per year",
-                };
-                const date_col_labels: Record<string, string> = {
-                    weekly: "Week of", monthly: "Month", yearly: "Year",
-                };
                 if (archive_data) {
                     const agg_req = aggregate_by_timebin(archive_data.dates, archive_data.requests, effective_aggregation);
                     const agg_dl = aggregate_by_timebin(archive_data.dates, archive_data.downloads, effective_aggregation);
                     const agg_views = aggregate_by_timebin(archive_data.dates, archive_data.views, effective_aggregation);
-                    const req_by_date = new Map(agg_req.dates.map((d, i) => [d, agg_req.bytes_sent[i]]));
-                    const dl_by_date = new Map(agg_dl.dates.map((d, i) => [d, agg_dl.bytes_sent[i]]));
-                    const views_by_date = new Map(agg_views.dates.map((d, i) => [d, agg_views.bytes_sent[i]]));
+                    const req_by_date = new Map(agg_req.dates.map((d, i) => [d, agg_req.values[i]]));
+                    const dl_by_date = new Map(agg_dl.dates.map((d, i) => [d, agg_dl.values[i]]));
+                    const views_by_date = new Map(agg_views.dates.map((d, i) => [d, agg_views.values[i]]));
                     const combined = agg_total.dates.map((date, i) => ({
                         date,
-                        bytes: agg_total.bytes_sent[i],
+                        bytes: agg_total.values[i],
                         requests: req_by_date.get(date) ?? 0,
                         downloads: dl_by_date.get(date) ?? 0,
                         views: views_by_date.get(date) ?? 0,
                     }));
-                    render_sortable_table("over_time_table", per_bin_titles[effective_aggregation], [
-                        { label: date_col_labels[effective_aggregation], key: "date", numeric: false },
+                    render_sortable_table("over_time_table", TIME_BINS[effective_aggregation].table_title, [
+                        { label: TIME_BINS[effective_aggregation].date_label, key: "date", numeric: false },
                         ...USAGE_COLUMNS,
                     ], combined, format_bytes, tsv_url);
                 } else {
-                    const combined = agg_total.dates.map((date, i) => ({ date, bytes: agg_total.bytes_sent[i] }));
-                    render_sortable_table("over_time_table", per_bin_titles[effective_aggregation], [
-                        { label: date_col_labels[effective_aggregation], key: "date", numeric: false },
+                    const combined = agg_total.dates.map((date, i) => ({ date, bytes: agg_total.values[i] }));
+                    render_sortable_table("over_time_table", TIME_BINS[effective_aggregation].table_title, [
+                        { label: TIME_BINS[effective_aggregation].date_label, key: "date", numeric: false },
                         { label: "Bytes", key: "bytes", numeric: true },
                     ], combined, format_bytes, tsv_url);
                 }
@@ -1708,9 +1465,6 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
             .slice(0, TOP_N_DANDISETS)
             .map(([id]) => id);
 
-        const bin_label_prefix: Record<string, string> = {
-            daily: "", weekly: "Week of ", monthly: "Month: ", yearly: "Year: ",
-        };
 
         const per_series_promises = top_dandiset_ids.map((id) =>
             fetch_text(`${BASE_TSV_URL}/${id}/by_day.tsv`, http_failure)
@@ -1720,7 +1474,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     const agg_req = aggregate_by_timebin(raw_dates, raw_requests, TIME_AGGREGATION);
                     const agg_dl = aggregate_by_timebin(raw_dates, raw_downloads, TIME_AGGREGATION);
                     const agg_views = aggregate_by_timebin(raw_dates, raw_views, TIME_AGGREGATION);
-                    return { id, dates: agg.dates, bytes_sent: agg.bytes_sent, requests: agg_req.bytes_sent, downloads: agg_dl.bytes_sent, views: agg_views.bytes_sent };
+                    return { id, dates: agg.dates, bytes: agg.values, requests: agg_req.values, downloads: agg_dl.values, views: agg_views.values };
                 })
                 .catch((err) => {
                     console.warn(`Skipping dandiset ${id} in grouped view:`, err);
@@ -1736,16 +1490,16 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
         return Promise.all([Promise.all(per_series_promises), archive_promise])
             .then(([series_results, archive_data]) => {
-                const valid_series = series_results.filter((s): s is { id: string; dates: string[]; bytes_sent: number[]; requests: number[]; downloads: number[]; views: number[] } => s !== null);
+                const valid_series = series_results.filter((s): s is { id: string; dates: string[]; bytes: number[]; requests: number[]; downloads: number[]; views: number[] } => s !== null);
 
                 // Compute global bin edges: union of all dandiset bins and archive bins.
                 // Aligning every series to the same x-axis eliminates gaps between bars
                 // that would otherwise appear when dandisets have different date ranges.
                 const global_bin_set = new Set(valid_series.flatMap((s) => s.dates));
-                let archive_agg: { dates: string[]; bytes_sent: number[] } | null = null;
-                let archive_agg_req: { bytes_sent: number[] } | null = null;
-                let archive_agg_dl: { bytes_sent: number[] } | null = null;
-                let archive_agg_views: { bytes_sent: number[] } | null = null;
+                let archive_agg: { dates: string[]; values: number[] } | null = null;
+                let archive_agg_req: { values: number[] } | null = null;
+                let archive_agg_dl: { values: number[] } | null = null;
+                let archive_agg_views: { values: number[] } | null = null;
                 if (archive_data) {
                     archive_agg = aggregate_by_timebin(archive_data.dates, archive_data.bytes, TIME_AGGREGATION);
                     archive_agg_req = aggregate_by_timebin(archive_data.dates, archive_data.requests, TIME_AGGREGATION);
@@ -1765,29 +1519,29 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 const aligned_series = valid_series.map((series) => ({
                     id: series.id,
                     metrics: {
-                        bytes: align_to_bins(series.dates, series.bytes_sent),
+                        bytes: align_to_bins(series.dates, series.bytes),
                         views: align_to_bins(series.dates, series.views),
                         downloads: align_to_bins(series.dates, series.downloads),
                         requests: align_to_bins(series.dates, series.requests),
-                    } as Record<string, number[]>,
+                    } as Record<UsageMetric, number[]>,
                 }));
 
                 const plot_info = aligned_series.map((series, i) => {
                     const color = DANDISET_BAR_COLORS[i % DANDISET_BAR_COLORS.length];
-                    const display_metrics: Record<string, number[]> = {
+                    const display_metrics: Record<UsageMetric, number[]> = {
                         bytes: display(series.metrics.bytes),
                         views: display(series.metrics.views),
                         downloads: display(series.metrics.downloads),
                         requests: display(series.metrics.requests),
                     };
-                    const plot_data = display_metrics[OVER_TIME_METRIC] ?? display_metrics.bytes;
+                    const plot_data = display_metrics[OVER_TIME_METRIC];
                     return {
-                        ...grouped_trace_style(color, color_with_alpha(color, 0.2)),
+                        ...grouped_trace_style(color, 0.2, USE_OT_LINE_PLOT, USE_STACKED),
                         name: `DANDI:${series.id}`,
                         x: global_bins,
                         y: plot_data,
                         text: global_bins.map((date, idx) =>
-                            `${format_dandiset_label(series.id, DANDISET_TITLES)}<br>${bin_label_prefix[TIME_AGGREGATION]}${date}` +
+                            `${format_dandiset_label(series.id, DANDISET_TITLES)}<br>${TIME_BINS[TIME_AGGREGATION].hover_prefix}${date}` +
                             hover_metric_lines(OVER_TIME_METRIC, {
                                 bytes: display_metrics.bytes[idx],
                                 views: display_metrics.views[idx],
@@ -1802,16 +1556,16 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
                 // Build an "Other" series: archive total minus the sum of all top-N dandisets
                 if (archive_agg) {
-                    const archive_metrics: Record<string, number[]> = {
-                        bytes: align_to_bins(archive_agg.dates, archive_agg.bytes_sent),
-                        views: align_to_bins(archive_agg.dates, archive_agg_views!.bytes_sent),
-                        downloads: align_to_bins(archive_agg.dates, archive_agg_dl!.bytes_sent),
-                        requests: align_to_bins(archive_agg.dates, archive_agg_req!.bytes_sent),
+                    const archive_metrics: Record<UsageMetric, number[]> = {
+                        bytes: align_to_bins(archive_agg.dates, archive_agg.values),
+                        views: align_to_bins(archive_agg.dates, archive_agg_views!.values),
+                        downloads: align_to_bins(archive_agg.dates, archive_agg_dl!.values),
+                        requests: align_to_bins(archive_agg.dates, archive_agg_req!.values),
                     };
                     // Every metric of "Other" is the archive total less the sum
                     // of the top-N series, differenced after cumulating when the
                     // cumulative view is on, and never allowed below zero.
-                    const display_other_metrics: Record<string, number[]> = {};
+                    const display_other_metrics = {} as Record<UsageMetric, number[]>;
                     HOVER_METRIC_ORDER.forEach((metric) => {
                         const archive_values = display(archive_metrics[metric]);
                         const top_n_values = display(
@@ -1823,14 +1577,14 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                             Math.max(0, archive_values[i] - top_n_values[i])
                         );
                     });
-                    const other_y = display_other_metrics[OVER_TIME_METRIC] ?? display_other_metrics.bytes;
+                    const other_y = display_other_metrics[OVER_TIME_METRIC];
                     plot_info.push({
-                        ...grouped_trace_style(REMAINDER_COLOR, color_with_alpha(REMAINDER_COLOR, 0.15)),
+                        ...grouped_trace_style(REMAINDER_COLOR, 0.15, USE_OT_LINE_PLOT, USE_STACKED),
                         name: "Other",
                         x: global_bins,
                         y: other_y,
                         text: global_bins.map((date, idx) =>
-                            `Other<br>${bin_label_prefix[TIME_AGGREGATION]}${date}` +
+                            `Other<br>${TIME_BINS[TIME_AGGREGATION].hover_prefix}${date}` +
                             hover_metric_lines(OVER_TIME_METRIC, {
                                 bytes: display_other_metrics.bytes[idx],
                                 views: display_other_metrics.views[idx],
@@ -1851,23 +1605,16 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 set_plot_source_url(plot_element_id, archive_tsv_url);
 
                 // Render archive table view even in grouped mode
-                const per_bin_titles: Record<string, string> = {
-                    daily: "Usage per day", weekly: "Usage per week",
-                    monthly: "Usage per month", yearly: "Usage per year",
-                };
-                const date_col_labels: Record<string, string> = {
-                    daily: "Date", weekly: "Week of", monthly: "Month", yearly: "Year",
-                };
                 if (archive_data && archive_agg) {
                     const combined_days = archive_agg.dates.map((date, i) => ({
                         date,
-                        bytes: archive_agg!.bytes_sent[i],
-                        requests: archive_agg_req!.bytes_sent[i],
-                        downloads: archive_agg_dl!.bytes_sent[i],
-                        views: archive_agg_views!.bytes_sent[i],
+                        bytes: archive_agg!.values[i],
+                        requests: archive_agg_req!.values[i],
+                        downloads: archive_agg_dl!.values[i],
+                        views: archive_agg_views!.values[i],
                     }));
-                    render_sortable_table("over_time_table", per_bin_titles[TIME_AGGREGATION], [
-                        { label: date_col_labels[TIME_AGGREGATION], key: "date",  numeric: false },
+                    render_sortable_table("over_time_table", TIME_BINS[TIME_AGGREGATION].table_title, [
+                        { label: TIME_BINS[TIME_AGGREGATION].date_label, key: "date",  numeric: false },
                         ...USAGE_COLUMNS,
                     ], combined_days, format_bytes, archive_tsv_url);
                 }
@@ -1896,14 +1643,14 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
             const agg_dl = aggregate_by_timebin(raw_dates, raw_downloads, TIME_AGGREGATION);
             const agg_views = aggregate_by_timebin(raw_dates, raw_views, TIME_AGGREGATION);
             const dates = aggregated.dates;
-            const bytes_sent = aggregated.bytes_sent;
-            const requests = agg_req.bytes_sent;
-            const downloads = agg_dl.bytes_sent;
-            const views = agg_views.bytes_sent;
+            const bytes_sent = aggregated.values;
+            const requests = agg_req.values;
+            const downloads = agg_dl.values;
+            const views = agg_views.values;
 
             // Convert to cumulative if the checkbox is checked
             const display = (values: number[]) => (USE_CUMULATIVE ? make_cumulative(values) : values);
-            const plot_metrics: Record<string, number[]> = {
+            const plot_metrics: Record<UsageMetric, number[]> = {
                 bytes: display(bytes_sent),
                 views: display(views),
                 downloads: display(downloads),
@@ -1911,23 +1658,16 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
             };
             // The selected metric is what the bars/line show; the others stay in
             // the hover text as context.
-            const plot_data = plot_metrics[OVER_TIME_METRIC] ?? plot_metrics.bytes;
+            const plot_data = plot_metrics[OVER_TIME_METRIC];
 
-            // Build hover label prefix based on the selected aggregation
-            const bin_label_prefix: Record<string, string> = {
-                daily: "",
-                weekly: "Week of ",
-                monthly: "Month: ",
-                yearly: "Year: ",
-            };
 
             const plot_info = [
                 {
-                    ...single_trace_style(USE_OT_LINE_PLOT),
+                    ...single_trace_style(get_theme().accent, USE_OT_LINE_PLOT),
                     x: dates,
                     y: plot_data,
                     text: dates.map((date, index) =>
-                        `${bin_label_prefix[TIME_AGGREGATION]}${date}` +
+                        `${TIME_BINS[TIME_AGGREGATION].hover_prefix}${date}` +
                         hover_metric_lines(OVER_TIME_METRIC, {
                             bytes: plot_metrics.bytes[index],
                             views: plot_metrics.views[index],
@@ -1940,30 +1680,15 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 }
             ];
 
-            // Table view keeps the generic "Usage" wording: its rows are each
-            // formatted to their own unit, so no single unit describes them.
-            const per_bin_titles: Record<string, string> = {
-                daily:   "Usage per day",
-                weekly:  "Usage per week",
-                monthly: "Usage per month",
-                yearly:  "Usage per year",
-            };
-
             const layout = build_over_time_layout(dates, peak_plotted_value(plot_info, USE_STACKED));
 
             Plotly.newPlot(plot_element_id, plot_info as Plotly.Data[], layout, PLOTLY_CONFIG);
             set_plot_source_url(plot_element_id, by_day_summary_tsv_url);
 
             // Render table view (sortable by column header click; default: bytes descending)
-            const date_col_labels: Record<string, string> = {
-                daily:   "Date",
-                weekly:  "Week of",
-                monthly: "Month",
-                yearly:  "Year",
-            };
             const combined_days = dates.map((date, i) => ({ date, bytes: bytes_sent[i], requests: requests[i], downloads: downloads[i], views: views[i] }));
-            render_sortable_table("over_time_table", per_bin_titles[TIME_AGGREGATION], [
-                { label: date_col_labels[TIME_AGGREGATION], key: "date",  numeric: false },
+            render_sortable_table("over_time_table", TIME_BINS[TIME_AGGREGATION].table_title, [
+                { label: TIME_BINS[TIME_AGGREGATION].date_label, key: "date",  numeric: false },
                 ...USAGE_COLUMNS,
             ], combined_days, format_bytes, by_day_summary_tsv_url);
 
@@ -1982,7 +1707,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 function load_histogram(dandiset_id: string): Promise<void> {
     const controls_el = document.getElementById("histogram");
     const plot_element = document.getElementById("histogram_plot");
-    const section_el = (plot_element && plot_element.closest('.view-section')) as HTMLElement | null;
+    const section_el = plot_element?.closest<HTMLElement>('.view-section') ?? null;
 
     // Suppress entire histogram section if 'undetermined' is selected (nonsensical there)
     if (dandiset_id === "undetermined") {
@@ -2060,18 +1785,18 @@ function load_dandiset_histogram(): Promise<void> {
         // are ranked by the metric being plotted, so the tallest always leads.
         const plot_combined = rows
             .filter(item => item.raw_id !== "undetermined")
-            .filter(item => isFinite(item[HISTOGRAM_METRIC as keyof typeof item] as number))
+            .filter(item => isFinite(item[HISTOGRAM_METRIC]))
             .sort((a, b) =>
-                (b[HISTOGRAM_METRIC as keyof typeof b] as number) - (a[HISTOGRAM_METRIC as keyof typeof a] as number)
+                b[HISTOGRAM_METRIC] - a[HISTOGRAM_METRIC]
             );
 
         const sorted_dandiset_ids = plot_combined.map(item => item.dandiset_id);
 
         const plot_data = [
             {
-                ...single_trace_style(USE_HIST_LINE_PLOT),
+                ...single_trace_style(get_theme().accent, USE_HIST_LINE_PLOT),
                 x: sorted_dandiset_ids,
-                y: plot_combined.map(item => item[HISTOGRAM_METRIC as keyof typeof item] as number),
+                y: plot_combined.map(item => item[HISTOGRAM_METRIC]),
                 text: plot_combined.map((item) =>
                     `${item.dandiset_id}` +
                     hover_metric_lines(HISTOGRAM_METRIC, {
@@ -2079,7 +1804,7 @@ function load_dandiset_histogram(): Promise<void> {
                         views: item.views,
                         downloads: item.downloads,
                         requests: item.requests,
-                        [HISTOGRAM_METRIC]: item[HISTOGRAM_METRIC as keyof typeof item] as number,
+                        [HISTOGRAM_METRIC]: item[HISTOGRAM_METRIC],
                     })
                 ),
                 textposition: "none",
@@ -2087,7 +1812,7 @@ function load_dandiset_histogram(): Promise<void> {
             }
         ];
 
-        const layout = applyTheme({
+        const layout = apply_theme({
             bargap: 0,
             title: {
                 text: histogram_plot_title(HISTOGRAM_METRIC, peak_plotted_value(plot_data, false), "Dandiset", USE_BINARY),
@@ -2167,21 +1892,24 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
                 return { name: suffix === "nwb" ? key.split("/").at(-1) : key, ...usage };
             });
 
+            // An asset has none of the scaled metrics, which are not offered here
+            const metric = one_of(HISTOGRAM_METRIC, RAW_PLOT_METRICS, "bytes");
+
             // Rank the bars by the metric being plotted, so the tallest leads.
             const plot_combined = [...combined].sort(
                 (a, b) =>
-                    (b[HISTOGRAM_METRIC as keyof typeof b] as number) - (a[HISTOGRAM_METRIC as keyof typeof a] as number)
+                    b[metric] - a[metric]
             );
 
             // Use sorted arrays in the plot
             const plot_data = [
                 {
-                    ...single_trace_style(USE_HIST_LINE_PLOT),
+                    ...single_trace_style(get_theme().accent, USE_HIST_LINE_PLOT),
                     x: plot_combined.map(item => item.name),
-                    y: plot_combined.map(item => item[HISTOGRAM_METRIC as keyof typeof item] as number),
+                    y: plot_combined.map(item => item[metric]),
                     text: plot_combined.map((item) =>
                         `${item.name}` +
-                        hover_metric_lines(HISTOGRAM_METRIC, {
+                        hover_metric_lines(metric, {
                             bytes: item.bytes,
                             views: item.views,
                             downloads: item.downloads,
@@ -2193,16 +1921,16 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
                 }
             ];
 
-            const layout = applyTheme({
+            const layout = apply_theme({
                 bargap: 0,
                 title: {
-                    text: histogram_plot_title(HISTOGRAM_METRIC, peak_plotted_value(plot_data, false), "asset", USE_BINARY),
+                    text: histogram_plot_title(metric, peak_plotted_value(plot_data, false), "asset", USE_BINARY),
                     font: { size: 24 }
                 },
                 xaxis: {
                     showticklabels: false,
                 },
-                yaxis: build_metric_yaxis(HISTOGRAM_METRIC),
+                yaxis: build_metric_yaxis(metric),
             });
 
             Plotly.newPlot(plot_element_id, plot_data as Plotly.Data[], layout, PLOTLY_CONFIG);
@@ -2247,7 +1975,7 @@ function load_usage_by_region(url: string): Promise<readonly UsageRow[]> {
 }
 
 // Function to fetch and render one cloud provider's regions as a table
-function load_cloud_histogram(dandiset_id: string, provider: "AWS" | "GCP", element_id: string): Promise<void> {
+function load_cloud_table(dandiset_id: string, provider: "AWS" | "GCP", element_id: string): Promise<void> {
     const element = document.getElementById(element_id);
     if (!element) return Promise.resolve();
 
@@ -2280,10 +2008,10 @@ function load_cloud_histogram(dandiset_id: string, provider: "AWS" | "GCP", elem
 }
 
 // Function to fetch and render the per-provider cloud region tables (AWS and GCP)
-function load_cloud_histograms(dandiset_id: string): Promise<void> {
+function load_cloud_tables(dandiset_id: string): Promise<void> {
     return Promise.all([
-        load_cloud_histogram(dandiset_id, "AWS", "aws_histogram"),
-        load_cloud_histogram(dandiset_id, "GCP", "gcp_histogram"),
+        load_cloud_table(dandiset_id, "AWS", "aws_histogram"),
+        load_cloud_table(dandiset_id, "GCP", "gcp_histogram"),
     ]).then(() => undefined);
 }
 
@@ -2310,9 +2038,9 @@ function load_choropleth_data(): Promise<void[]> {
     if (!GEOJSON_DATA) {
         promises.push(
             fetch_json("gadm_admin1_simplified.topojson", () => "Failed to fetch TopoJSON")
-                .then((topoData: any) => {
+                .then((topoData: Topology) => {
                     const objectName = Object.keys(topoData.objects)[0];
-                    GEOJSON_DATA = topojsonFeature(topoData, topoData.objects[objectName]) as unknown as { features: any[] };
+                    GEOJSON_DATA = topojsonFeature(topoData, topoData.objects[objectName]) as unknown as { features: RegionFeature[] };
                 })
         );
     }
@@ -2323,91 +2051,6 @@ function load_choropleth_data(): Promise<void[]> {
         );
     }
     return Promise.all(promises);
-}
-
-// Build lookups from "iso2/normalized name" to feature index for fast matching.
-// The names are normalized here as well as on the way in, so that a boundary
-// GADM spells with an accent is still found by a summary that spells it without.
-function build_geojson_lookup(): { lookup: Record<string, number>; country_lookup: Record<string, Array<[string, number]>> } {
-    const lookup: Record<string, number> = {};
-    const country_lookup: Record<string, Array<[string, number]>> = {};
-    GEOJSON_DATA!.features.forEach((feature, idx) => {
-        const iso2 = feature.properties.iso2;
-        const name_norm = normalize_region_name(feature.properties.name_norm);
-        if (iso2 && name_norm && name_norm.length > 1) {
-            const key = `${iso2}/${name_norm}`;
-            lookup[key] = idx;
-            if (!country_lookup[iso2]) country_lookup[iso2] = [];
-            country_lookup[iso2].push([name_norm, idx]);
-        }
-    });
-    return { lookup, country_lookup };
-}
-
-// Country remapping for special cases (e.g., HK → CN/Hong Kong)
-const COUNTRY_REMAPPING = {
-    'HK': ['CN', 'Hong Kong'],
-    'MO': ['CN', 'Macau'],
-    'SG': ['SG', null],
-    'MK': ['MK', null],
-    'XK': ['XK', null],
-    'NU': ['NU', null],
-    'MQ': ['MQ', null],
-    'CW': ['CW', null],
-    'MV': ['MV', null],
-} as const;
-
-// Match a TSV region key to a GeoJSON feature index
-function match_region_to_feature(region: string, lookup: Record<string, number>, country_lookup: Record<string, Array<[string, number]>>): number {
-    const parsed = parse_region(region);
-    if (parsed.kind !== "subdivision") return -1;
-    let country_code = parsed.country_code;
-    let subdivision_name = parsed.subdivision_name;
-
-    // An ISO 3166-2 code whose boundary the generated table already knows needs
-    // no matching by name: the two datasets were reconciled by coordinate when
-    // the table was built, including where they divide a country differently.
-    if (parsed.gadm_name && !(country_code in COUNTRY_REMAPPING)) {
-        const generated_key = `${country_code}/${normalize_region_name(parsed.gadm_name)}`;
-        if (generated_key in lookup) return lookup[generated_key];
-    }
-
-    // Apply country remapping
-    if (country_code in COUNTRY_REMAPPING) {
-        const [new_cc, fixed_region] = COUNTRY_REMAPPING[country_code as keyof typeof COUNTRY_REMAPPING];
-        if (fixed_region) {
-            country_code = new_cc;
-            subdivision_name = fixed_region;
-        } else {
-            return -1; // Aggregate to country level, skip
-        }
-    }
-
-    const norm_name = normalize_region_name(subdivision_name);
-
-    // Try direct normalized match
-    const direct_key = `${country_code}/${norm_name}`;
-    if (direct_key in lookup) return lookup[direct_key];
-
-    // Try alias match
-    if (NAME_ALIASES && NAME_ALIASES[country_code]) {
-        const aliased = NAME_ALIASES[country_code][norm_name];
-        if (aliased) {
-            const alias_key = `${country_code}/${normalize_region_name(aliased)}`;
-            if (alias_key in lookup) return lookup[alias_key];
-        }
-    }
-
-    // Try partial/substring match as last resort
-    if (country_lookup[country_code]) {
-        for (const [feat_norm, feat_idx] of country_lookup[country_code]) {
-            if (norm_name.length > 3 && (feat_norm.includes(norm_name) || norm_name.includes(feat_norm))) {
-                return feat_idx;
-            }
-        }
-    }
-
-    return -1;
 }
 
 // Function to populate top regions table from TSV data
@@ -2455,13 +2098,13 @@ function load_top_regions_table(by_region_summary_tsv_url: string): Promise<void
 }
 
 // Function to fetch and render heatmap over geography
-function load_geographic_heatmap(dandiset_id: string): Promise<void> {
+function load_geography(dandiset_id: string): Promise<void> {
     const plot_element_id = "geography_heatmap";
     const by_region_summary_tsv_url = `${BASE_TSV_URL}/${dandiset_id}/by_region.tsv`;
 
     // Clear any locked height from the previous dandiset before reapplying view mode
     const mapEl = document.getElementById(plot_element_id);
-    const section_el = (mapEl && mapEl.closest('.view-section')) as HTMLElement | null;
+    const section_el = mapEl?.closest<HTMLElement>('.view-section') ?? null;
     if (section_el) section_el.style.minHeight = "";
 
     const topRegionsPromise = load_top_regions_table(by_region_summary_tsv_url);
@@ -2557,7 +2200,7 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
                 points_element ? points_element.offsetHeight : 450,
             );
 
-            const layout = applyTheme({
+            const layout = apply_theme({
                 title: {
                     text: "Usage by region",
                     font: { size: 24 },
@@ -2566,14 +2209,14 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
                     projection: { type: "equirectangular" },
                     lonaxis: { range: default_view.longitude_range },
                     lataxis: { range: default_view.latitude_range },
-                    bgcolor: getTheme().surface,
-                    lakecolor: getTheme().bg,
-                    landcolor: getTheme().border,
+                    bgcolor: get_theme().surface,
+                    lakecolor: get_theme().bg,
+                    landcolor: get_theme().border,
                     showocean: true,
-                    oceancolor: getTheme().bg,
+                    oceancolor: get_theme().bg,
                     showlakes: true,
                     showland: true,
-                    countrycolor: getTheme().border,
+                    countrycolor: get_theme().border,
                 },
             });
 
@@ -2593,50 +2236,7 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
 
 // Land and the borders between countries, worked out of WORLD_TOPOLOGY the
 // first time the map is drawn.
-let WORLD_BASEMAP: { land: object; borders: object } | null = null;
-
-/**
- * A ring of [longitude, latitude] points made continuous across the
- * antimeridian.  The data is drawn on a sphere, where a ring may step from 179°
- * to -179°; MapLibre draws in the plane, where that step would cross the whole
- * map, so each such step is unwound into longitudes beyond ±180° instead, which
- * MapLibre draws on the neighboring copy of the world.  A ring that comes back
- * a whole turn round goes round a pole (Antarctica's), and is closed along it.
- */
-function unwrap_ring(ring: number[][]): number[][] {
-    let offset = 0;
-    const unwrapped = ring.map((point, i) => {
-        if (i > 0) {
-            const step = point[0] - ring[i - 1][0];
-            if (step > 180) offset -= 360;
-            else if (step < -180) offset += 360;
-        }
-        return [point[0] + offset, point[1]];
-    });
-    if (offset === 0) return unwrapped;
-    const pole = Math.sign(unwrapped[0][1]) * 90;
-    const first = unwrapped[0];
-    const last = unwrapped[unwrapped.length - 1];
-    return [...unwrapped, [last[0], pole], [first[0], pole], first];
-}
-
-/** Natural Earth's land, made continuous across the antimeridian, and country borders. */
-function world_basemap_geometry(): { land: object; borders: object } {
-    const topology = WORLD_TOPOLOGY as any;
-    const land = topojsonFeature(topology, topology.objects.land) as any;
-    // The land comes as MultiPolygons: lists of polygons, each a list of rings
-    for (const feature of land.features) {
-        for (const polygon of feature.geometry.coordinates) {
-            polygon.forEach((ring: number[][], i: number) => (polygon[i] = unwrap_ring(ring)));
-        }
-    }
-    const borders = {
-        type: "Feature",
-        properties: {},
-        geometry: topojsonMesh(topology, topology.objects.countries, (a: unknown, b: unknown) => a !== b),
-    };
-    return { land, borders };
-}
+let WORLD_BASEMAP: ReturnType<typeof world_basemap_geometry> | null = null;
 
 /**
  * The basemap the choropleth is drawn over, in the given theme: water, land
@@ -2645,7 +2245,7 @@ function world_basemap_geometry(): { land: object; borders: object } {
  * to fail to load.  It carries no place names, which would need font files.
  */
 function world_basemap_style(theme: typeof DARK_THEME): object {
-    WORLD_BASEMAP ??= world_basemap_geometry();
+    WORLD_BASEMAP ??= world_basemap_geometry(WORLD_TOPOLOGY as unknown as Topology);
     return {
         version: 8,
         sources: {
@@ -2665,7 +2265,7 @@ function world_basemap_style(theme: typeof DARK_THEME): object {
 
 // Function to fetch and render choropleth over geography
 function load_geographic_choropleth(plot_element_id: string, by_region_summary_tsv_url: string): Promise<void> {
-    const theme = getTheme();
+    const theme = get_theme();
     return Promise.all([
         load_choropleth_data(),
         load_usage_by_region(by_region_summary_tsv_url),
@@ -2679,7 +2279,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
             throw new Error("TSV file does not contain enough data.");
         }
 
-        const { lookup, country_lookup } = build_geojson_lookup();
+        const lookup = build_geojson_lookup(features);
 
         // Accumulate bytes, requests, and downloads per feature
         const feature_bytes = new Array(features.length).fill(0);
@@ -2705,11 +2305,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
                 const parsed = parse_region(row.key);
                 // Cloud regions and the placeless keys have no country to paint.
                 if (parsed.kind !== "country" && parsed.kind !== "subdivision") return;
-                const { country_code } = parsed;
-                // GADM files Hong Kong and Macau under China rather than as countries.
-                const painted_as = country_code in COUNTRY_REMAPPING
-                    ? COUNTRY_REMAPPING[country_code as keyof typeof COUNTRY_REMAPPING][0]
-                    : country_code;
+                const painted_as = painted_country(parsed.country_code);
                 const country_rows = rows_by_country.get(painted_as) ?? [];
                 country_rows.push(row);
                 rows_by_country.set(painted_as, country_rows);
@@ -2719,49 +2315,15 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
             });
         } else {
             rows.forEach((row) => {
-                const idx = match_region_to_feature(row.key, lookup, country_lookup);
+                const idx = match_region_to_feature(parse_region(row.key), lookup, NAME_ALIASES);
                 if (idx >= 0) add_to_feature(idx, row);
             });
         }
 
         // Build a filtered GeoJSON with only features that have data
-        const filtered_features: any[] = [];
+        const filtered_features: RegionFeature[] = [];
         const z_values: number[] = [];
         const hover_texts: string[] = [];
-
-        // How far around the globe one polygon's vertices reach.
-        function lon_span(polygon: any) {
-            let minLon = Infinity, maxLon = -Infinity;
-            function scanCoords(coords: any) {
-                if (typeof coords[0] === "number") {
-                    if (coords[0] < minLon) minLon = coords[0];
-                    if (coords[0] > maxLon) maxLon = coords[0];
-                } else {
-                    for (const c of coords) scanCoords(c);
-                }
-            }
-            scanCoords(polygon);
-            return maxLon - minLon;
-        }
-
-        // A polygon reaching more than half way around the globe is one that
-        // crosses the antimeridian, which Plotly fills across the whole width
-        // of the map rather than across the strait it really spans.  Only such
-        // polygons are dropped: measuring a whole feature instead took Alaska
-        // off the map for the sake of its Aleutian islands, mainland and all,
-        // and left a hole in the United States.
-        function without_antimeridian_polygons(feature: any) {
-            const geometry = feature.geometry;
-            if (!geometry) return null;
-            if (geometry.type === "Polygon") {
-                return lon_span(geometry.coordinates) > 180 ? null : feature;
-            }
-            if (geometry.type !== "MultiPolygon") return feature;
-            const kept = geometry.coordinates.filter((polygon: any) => lon_span(polygon) <= 180);
-            if (kept.length === 0) return null;
-            if (kept.length === geometry.coordinates.length) return feature;
-            return { ...feature, geometry: { ...geometry, coordinates: kept } };
-        }
 
         feature_bytes.forEach((bytes, idx) => {
             if (bytes > 0) {
@@ -2794,29 +2356,16 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
         // What the hover shows for each region, keyed by the id the map knows
         // the region by, since the hover reads the region out of the map.
         const hover_text_by_id = new Map<string, string>(
-            locations.map((id: string, index: number) => [String(id), hover_texts[index]]),
+            locations.map((id, index) => [String(id), hover_texts[index]]),
         );
 
-        // Compute colorbar ticks based on data range
-        const colorbar_config = (function() {
-            const allTicks = BYTE_TICKS.map(({ exponent }) => exponent);
-            const allLabels = BYTE_TICKS.map(({ unit }) => `1 ${unit}`);
-            if (z_values.length === 0) return { title: "Bytes (log scale)", ticks: "outside", tickfont: colorbar_font() };
-            const zMin = Math.min(...z_values);
-            const zMax = Math.max(...z_values);
-            let vals = allTicks.filter(v => v >= zMin - 1 && v <= zMax + 1);
-            let texts = vals.map(v => allLabels[allTicks.indexOf(v)]);
-            if (vals.length < 2) {
-                const lo = Math.floor(zMin);
-                const hi = Math.ceil(zMax);
-                vals = lo === hi ? [lo, lo + 1] : [lo, hi];
-                texts = vals.map(v => {
-                    const tickIdx = allTicks.indexOf(v);
-                    return tickIdx >= 0 ? allLabels[tickIdx] : "10^" + v;
-                });
-            }
-            return { title: "Bytes (log scale)", tickvals: vals, ticktext: texts, ticks: "outside", tickfont: colorbar_font() };
-        })();
+        const ticks = byte_colorbar_ticks(z_values);
+        const colorbar_config = {
+            title: "Bytes (log scale)",
+            ...(ticks && { tickvals: ticks.values, ticktext: ticks.labels }),
+            ticks: "outside",
+            tickfont: colorbar_font(),
+        };
 
         const plot_info = [
                 {
@@ -2893,7 +2442,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
                 mapWidth - (is_narrow_map ? narrow_map_margin.l : PLOTLY_DEFAULT_MARGIN_PX.side) - PLOTLY_DEFAULT_MARGIN_PX.side,
             );
 
-        const layout = applyTheme({
+        const layout = apply_theme({
             title: {
                 text: "Usage by region",
                 font: { size: 24 },
@@ -2915,7 +2464,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
                     align: "left",
                     font: {
                         size: 10,
-                        color: getTheme().textSecondary,
+                        color: get_theme().textSecondary,
                     },
                 },
             ],
@@ -2965,7 +2514,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
  *                           features carry.  Replaced on every redraw.
  */
 function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<string, string>) {
-    const plot_element = document.getElementById(plot_element_id) as HTMLElement | null;
+    const plot_element = document.getElementById(plot_element_id);
     const map = maplibre_map(plot_element);
     if (!plot_element || !map) return;
 
@@ -2985,7 +2534,7 @@ function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<s
     map.__hover_label_attached = true;
 
     const label_element = () => {
-        let label = plot_element.querySelector(".map-hover-label") as HTMLDivElement | null;
+        let label = plot_element.querySelector<HTMLDivElement>(".map-hover-label");
         if (!label) {
             // Redrawing the plot takes the label with it, so it is looked up
             // rather than held on to.
@@ -2997,7 +2546,7 @@ function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<s
     };
 
     const hide = () => {
-        const label = plot_element.querySelector(".map-hover-label") as HTMLDivElement | null;
+        const label = plot_element.querySelector<HTMLDivElement>(".map-hover-label");
         if (label) label.style.visibility = "hidden";
     };
 
