@@ -1,6 +1,6 @@
 {
   "name": "access-page",
-  "version": "1.28.0",
+  "version": "1.29.0",
   "description": "Visualizations of data usage across the archive.",
   "private": true,
   "type": "module",
