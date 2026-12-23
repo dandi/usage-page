@@ -22,7 +22,7 @@ Scope: every tracked file of `dandi/usage-page` at `5390450` except the data fil
 
 No changes have been applied: the pull request that carries this report adds the report and its changelog entry, and nothing else.
 
-Since then, groups 1 to 3 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their seventeen findings are marked `APPLIED`. Group 4 followed in [dandi/usage-page#321](https://github.com/dandi/usage-page/pull/321); of [DUP-5](#dup-5), the daily branch still waits on [NV-11](#nv-11). Group 5 followed in [dandi/usage-page#323](https://github.com/dandi/usage-page/pull/323), less step 3 of [ARC-3](#arc-3), which was not scheduled, and the Plotly declarations in step 3 of [CL-5](#cl-5). Group 6 followed in [dandi/usage-page#326](https://github.com/dandi/usage-page/pull/326); of [DUP-9](#dup-9), the two jobs that build for Chromatic keep their own set-up steps, since they check out a pull request's own commit, which on a fork may be older than a shared action, and the mail is a called workflow with its sender as it was, so [NV-1](#nv-1) still stands. Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
+Since then, groups 1 to 3 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their seventeen findings are marked `APPLIED`. Group 4 followed in [dandi/usage-page#321](https://github.com/dandi/usage-page/pull/321); of [DUP-5](#dup-5), the daily branch still waits on [NV-11](#nv-11). Group 5 followed in [dandi/usage-page#323](https://github.com/dandi/usage-page/pull/323), less step 3 of [ARC-3](#arc-3), which was not scheduled, and the Plotly declarations in step 3 of [CL-5](#cl-5). Group 6 followed in [dandi/usage-page#326](https://github.com/dandi/usage-page/pull/326); of [DUP-9](#dup-9), the two jobs that build for Chromatic keep their own set-up steps, since they check out a pull request's own commit, which on a fork may be older than a shared action, and the mail is a called workflow. [NV-1](#nv-1) and [NV-2](#nv-2) were settled in [dandi/usage-page#330](https://github.com/dandi/usage-page/pull/330): the mail is sent from the account it logs in with, and the build prints its size notice only once the bundle outgrows today's size. Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
 
 ## Contents
 
@@ -727,7 +727,7 @@ None: this is the first review of this repository.
 
 Each item here would change what the page, its visitors or its maintainers see, or needs a decision the review cannot make. They are ordered by how soon they seem worth a look.
 
-#### NV-1 — No scheduled workflow can send its notification mail <a id="nv-1"></a>
+#### NV-1 — No scheduled workflow can send its notification mail — `APPLIED` <a id="nv-1"></a>
 
 <details>
 <summary>Decide what sender address the mail step should use, and whether the weekly mail is still wanted</summary>
@@ -739,7 +739,7 @@ Each item here would change what the page, its visitors or its maintainers see, 
 
 </details>
 
-#### NV-2 — The weekly "warnings" check is true on every run <a id="nv-2"></a>
+#### NV-2 — The weekly "warnings" check is true on every run — `APPLIED` <a id="nv-2"></a>
 
 <details>
 <summary>Decide whether the bundle-size notice should count as a warning</summary>
