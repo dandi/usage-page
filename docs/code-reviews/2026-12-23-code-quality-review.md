@@ -365,7 +365,7 @@ None: this is the first review of this repository.
 
 ### Duplication
 
-#### DUP-1 — Eighteen handlers repeat the same write-the-URL, read-the-selection, redraw sequence <a id="dup-1"></a>
+#### DUP-1 — Eighteen handlers repeat the same write-the-URL, read-the-selection, redraw sequence — `APPLIED` <a id="dup-1"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts:752-1061 and :1250-1267, 18 handlers</summary>
@@ -386,7 +386,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-2 — The four usage columns are written out six times, and their formatter seven <a id="dup-2"></a>
+#### DUP-2 — The four usage columns are written out six times, and their formatter seven — `APPLIED` <a id="dup-2"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 13 places, and one drifted copy in stories/</summary>
@@ -528,7 +528,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-2 — The table renderer and the TSV export each state what a cell shows <a id="con-2"></a>
+#### CON-2 — The table renderer and the TSV export each state what a cell shows — `APPLIED` <a id="con-2"></a>
 
 <details>
 <summary>High confidence it's safe; src/plot-helpers.ts, 2 places</summary>
@@ -541,7 +541,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-3 — Plotly's private map handle is reached from three places <a id="con-3"></a>
+#### CON-3 — Plotly's private map handle is reached from three places — `APPLIED` <a id="con-3"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 3 places</summary>
@@ -554,7 +554,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-4 — `ParsedRegion` can say which fields each kind of region carries <a id="con-4"></a>
+#### CON-4 — `ParsedRegion` can say which fields each kind of region carries — `APPLIED` <a id="con-4"></a>
 
 <details>
 <summary>High confidence it's safe; src/region-codes.ts:31-45, and 3 places in src/plots.ts that work around it</summary>
@@ -567,7 +567,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-5 — The remapping of Hong Kong and Macau is stated twice <a id="con-5"></a>
+#### CON-5 — The remapping of Hong Kong and Macau is stated twice — `APPLIED` <a id="con-5"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts:2436-2438 and :2833</summary>
@@ -580,7 +580,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-6 — Four section loaders return four different things <a id="con-6"></a>
+#### CON-6 — Four section loaders return four different things — `APPLIED` <a id="con-6"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 4 signatures and 1 caller</summary>
@@ -593,7 +593,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CON-7 — Plotly's default margin is written in two modules <a id="con-7"></a>
+#### CON-7 — Plotly's default margin is written in two modules — `APPLIED` <a id="con-7"></a>
 
 <details>
 <summary>High confidence it's safe; src/plot-helpers.ts:220-226 and src/plots.ts:3012</summary>

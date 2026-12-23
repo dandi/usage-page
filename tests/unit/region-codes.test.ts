@@ -51,9 +51,11 @@ describe("parse_region_key", () => {
     });
 
     it("resolves a numeric subdivision code", () => {
-        const parsed = parse_region_key("DNK/84", REGION_INFO);
-        expect(parsed.subdivision_name).toBe("Capital Region");
-        expect(parsed.label).toBe("Capital Region, Denmark");
+        expect(parse_region_key("DNK/84", REGION_INFO)).toMatchObject({
+            kind: "subdivision",
+            subdivision_name: "Capital Region",
+            label: "Capital Region, Denmark",
+        });
     });
 
     it("names the boundary a subdivision sits inside where the two divide a country differently", () => {
@@ -131,9 +133,9 @@ describe("parse_region_key", () => {
             kind: "subdivision",
             country_code: "NC",
             subdivision_name: "S",
+            gadm_name: expect.stringMatching(/./),
             label: "S, New Caledonia",
         });
-        expect(parse_region_key("NCL/S", REGION_INFO).gadm_name).toBeTruthy();
     });
 
     it("keeps reading the older alpha-2 keys when the table is unavailable", () => {
