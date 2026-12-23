@@ -619,7 +619,7 @@ export function render_sortable_table(
     // table with the same columns, so a container that later shows a different
     // table (the per-asset table replacing the per-Dandiset one, say) starts
     // from that table's own default.
-    const signature = columns.map((col) => col.key).join(" ");
+    const signature = columns.map((col) => col.key).join("\0");
     const remembered = TABLE_SORT_STATE.get(container);
     const restored = remembered?.signature === signature ? remembered : null;
     let sort_key = restored?.key ?? default_sort_key;
@@ -789,7 +789,7 @@ function info_icon_html(label: string, tooltip: string): string {
 
 /**
  * Renders the scalar totals of the current selection as a table of one metric
- * per row — laid out by the stylesheet as a row of labelled columns — instead
+ * per row — laid out by the stylesheet as a row of labeled columns — instead
  * of a sentence.  Caveats that used to trail the sentence are attached to the
  * metric they qualify as info icons; the ones about how the totals are
  * attributed at all qualify every section of the page, not just this one, and

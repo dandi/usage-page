@@ -2,8 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * Smoke test of the deployed site, over live data.
- * Every other suite stands in for the network, which is what keeps them
- * stable and also what leaves them blind to a change upstream.  This one is run
+ * The unit, visual and Chromatic suites stand in for the network, which is what
+ * keeps them stable and also what leaves them blind to a change upstream; the
+ * integration suite reads live data, but not from the deployed site.  This one is run
  * daily rather than on pull requests, so that an upstream outage raises an
  * alert rather than turning unrelated pull requests red.
  *

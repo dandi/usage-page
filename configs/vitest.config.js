@@ -8,7 +8,6 @@ export default defineConfig({
     root: resolve(__dirname, ".."),
     test: {
         environment: "jsdom",
-        globals: true,
         include: ["tests/unit/**/*.test.{js,ts}"],
         coverage: {
             provider: "v8",

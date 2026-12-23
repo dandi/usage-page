@@ -69,7 +69,7 @@ describe("color_with_alpha", () => {
         expect(color_with_alpha("rgb(10, 20, 30)", 0.9)).toBe("rgba(10,20,30,0.9)");
     });
 
-    it("returns the original string for unrecognised formats", () => {
+    it("returns the original string for unrecognized formats", () => {
         expect(color_with_alpha("red", 0.5)).toBe("red");
         expect(color_with_alpha("hsl(0,100%,50%)", 0.5)).toBe("hsl(0,100%,50%)");
     });

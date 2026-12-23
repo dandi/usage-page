@@ -12,7 +12,6 @@ import {
     METRIC_LABELS,
     RAW_PLOT_METRICS,
     SCALED_PLOT_METRICS,
-    PER_DANDISET_METRIC_ORDER,
     histogram_metrics_for,
     default_histogram_metric,
     validate_plot_metric,
@@ -21,7 +20,6 @@ import {
     histogram_plot_title,
 } from "./utils.js";
 import {
-    escape_html,
     make_cumulative,
     fetchWithRetry,
     apply_view_mode,
@@ -82,17 +80,17 @@ const LIGHT_THEME = {
 // Media query used to detect the OS / browser dark-mode preference.
 const PREFERS_DARK_MQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-// Tracks whether the page is currently in dark mode; initialised from
+// Tracks whether the page is currently in dark mode; initialized from
 // localStorage (or browser preference) in initTheme() on DOMContentLoaded.
 let IS_DARK_MODE = true;
 
-/** Returns the active theme colour object. */
+/** Returns the active theme color object. */
 function getTheme() {
     return IS_DARK_MODE ? DARK_THEME : LIGHT_THEME;
 }
 
 /**
- * Mutates `layout` in-place to apply the current theme colours and returns it.
+ * Mutates `layout` in-place to apply the current theme colors and returns it.
  * Axis overrides are merged so callers can still add axis-specific options.
  */
 function applyTheme(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
@@ -210,7 +208,7 @@ function initTheme() {
 
 /**
  * Flips the active theme, persists it to localStorage, updates the <html>
- * attribute, and re-renders all visible plots so they adopt the new colours.
+ * attribute, and re-renders all visible plots so they adopt the new colors.
  */
 function toggleTheme() {
     IS_DARK_MODE = !IS_DARK_MODE;
@@ -219,7 +217,7 @@ function toggleTheme() {
     document.documentElement.setAttribute('data-theme', theme);
     syncThemeToggleIcon();
 
-    // Re-render all plots with the new theme colours
+    // Re-render all plots with the new theme colors
     const selector = document.getElementById('dandiset_selector') as HTMLSelectElement | null;
     if (selector) {
         const id = selector.value;
@@ -388,7 +386,7 @@ function apply_histogram_metric_visibility() {
 
 // ────────────────────────────────────────────────────────────────────────────
 
-// Initialise the theme and URL-driven state as early as possible (before plots
+// Initialize the theme and URL-driven state as early as possible (before plots
 // are rendered) so that CSS variables, global flags, and form controls are all
 // in sync from the very first paint.  syncFromUrl() is called here instead of
 // inside the window "load" handler so it always runs before any async data
@@ -478,14 +476,14 @@ interface DandisetTotals {
 }
 
 let REGION_CODES_TO_LATITUDE_LONGITUDE: Record<string, { latitude: number; longitude: number }> = {};
-let ALL_DANDISET_TOTALS: Record<string, DandisetTotals> = {};
+const ALL_DANDISET_TOTALS: Record<string, DandisetTotals> = {};
 // Maps a Dandiset ID to its current title, used to annotate ID displays with a human-readable name.
-let DANDISET_TITLES: Record<string, string> = {};
+const DANDISET_TITLES: Record<string, string> = {};
 // Maps a Dandiset ID to the number of assets it contains and to its total
 // stored size in bytes; both are the denominators of the scaled metrics shown
 // in the per-Dandiset table.
-let DANDISET_ASSET_COUNTS: Record<string, number> = {};
-let DANDISET_TOTAL_SIZES: Record<string, number> = {};
+const DANDISET_ASSET_COUNTS: Record<string, number> = {};
+const DANDISET_TOTAL_SIZES: Record<string, number> = {};
 let USE_LOG_SCALE = false;
 let SHOW_GRID_LINES = true;
 let USE_CUMULATIVE = false;
@@ -500,7 +498,7 @@ let GEO_VIEW = "regions";  // "regions" | "points" | "table" | "aws" | "gcp"
 // painted in, and that is a sixth of the archive's bytes.
 let GEO_RESOLUTION = "countries";  // "countries" | "subdivisions"
 let TIME_AGGREGATION = "daily";  // "daily" | "weekly" | "monthly" | "yearly"
-let OVER_TIME_GROUP_BY = "none";  // "none" | "dandisets"
+let OVER_TIME_GROUP_BY = "none";  // "none" | "dandisets" | "asset_type"
 // The metric each of the first two plots is drawn in.  The over-time plot has
 // the raw metrics only; the per-Dandiset histogram additionally offers the
 // scaled ones (see SCALED_PLOT_METRICS), which exist only for that selection.
@@ -567,7 +565,7 @@ function build_metric_yaxis(metric: string, tickformat = "~s"): Partial<Plotly.L
 }
 
 /**
- * Reads all URL parameters and synchronises them to the global state variables
+ * Reads all URL parameters and synchronizes them to the global state variables
  * and UI elements, without triggering any plot reloads.  Call this on initial
  * load and whenever the browser navigates back/forward.
  */
@@ -703,7 +701,7 @@ function apply_ignore_testing_visibility() {
 }
 
 /**
- * Wires up open/close behaviour for a settings panel (gear wheel).
+ * Wires up open/close behavior for a settings panel (gear wheel).
  * Clicking the button toggles the panel; clicking outside or pressing Escape
  * closes it.
  */
@@ -1079,7 +1077,7 @@ function resize_plot(plot_id: string): void {
 }
 
 function resizePlots() {
-    const plotIds = ["over_time_plot", "histogram_plot", "aws_histogram", "geography_heatmap"];
+    const plotIds = ["over_time_plot", "histogram_plot", "geography_heatmap"];
     plotIds.forEach(resize_plot);
 
     // Update min zoom for the choroplethmap based on new width
@@ -1182,7 +1180,7 @@ Promise.all([
         // are applied before any plot is rendered for the first time.
         syncFromUrl();
 
-        let dandiset_ids = Object.keys(ALL_DANDISET_TOTALS);
+        const dandiset_ids = Object.keys(ALL_DANDISET_TOTALS);
         dandiset_ids.sort((a, b) => {
             if (a === "archive") return -1;
             if (b === "archive") return 1;
@@ -1351,8 +1349,8 @@ const ASSET_TYPE_DESCRIPTIONS: Record<string, string> = {
     Miscellaneous:      "TXT, TSV, JSON, code, etc.",
 };
 
-// Categorical colour palette for the "group by Dandisets" overlay bars.
-// Colours include 0.7 alpha so overlapping bars remain visible.
+// Categorical color palette for the "group by Dandisets" overlay bars.
+// Colors include 0.7 alpha so overlapping bars remain visible.
 const DANDISET_BAR_COLORS = [
     "rgba(88,174,192,0.7)",
     "rgba(255,152,0,0.7)",
@@ -1465,6 +1463,12 @@ function build_over_time_layout(dates: string[], peak_value: number): Partial<Pl
         yearly:  "%Y",
     };
 
+    const xaxis: Partial<Plotly.LayoutAxis> = {
+        automargin: true,
+        title: { text: OVER_TIME_XAXIS_TITLES[TIME_AGGREGATION] ?? "Date", standoff: 12 },
+        tickformat: tick_formats[TIME_AGGREGATION],
+    };
+
     const layout = applyTheme({
         bargap: 0,
         title: {
@@ -1473,11 +1477,7 @@ function build_over_time_layout(dates: string[], peak_value: number): Partial<Pl
                 : build_over_time_title(TIME_AGGREGATION, peak_value),
             font: { size: 24 }
         },
-        xaxis: {
-            automargin: true,
-            title: { text: OVER_TIME_XAXIS_TITLES[TIME_AGGREGATION] ?? "Date", standoff: 12 },
-            tickformat: tick_formats[TIME_AGGREGATION],
-        },
+        xaxis,
         yaxis: {
             ...build_metric_yaxis(OVER_TIME_METRIC, "s"),
             automargin: true,
@@ -1503,7 +1503,7 @@ function build_over_time_layout(dates: string[], peak_value: number): Partial<Pl
             for (let d = new Date(min_date); d <= max_date; d.setDate(d.getDate() + 1)) {
                 all_dates.push(d.toISOString().slice(0, 10));
             }
-            if (layout.xaxis) (layout.xaxis as any).rangebreaks = [{ values: all_dates.filter(d => !date_set.has(d)) }];
+            xaxis.rangebreaks = [{ values: all_dates.filter(d => !date_set.has(d)) }];
         } else if (TIME_AGGREGATION === "weekly") {
             // dates are "YYYY-MM-DD" (Mondays); keep only those, remove all other days
             const week_set = new Set(dates);
@@ -1517,7 +1517,7 @@ function build_over_time_layout(dates: string[], peak_value: number): Partial<Pl
             for (let d = new Date(min_date); d <= end_date; d.setUTCDate(d.getUTCDate() + 1)) {
                 all_days.push(d.toISOString().slice(0, 10));
             }
-            if (layout.xaxis) (layout.xaxis as any).rangebreaks = [{ values: all_days.filter(d => !week_set.has(d)) }];
+            xaxis.rangebreaks = [{ values: all_days.filter(d => !week_set.has(d)) }];
         } else if (TIME_AGGREGATION === "monthly") {
             // dates are "YYYY-MM" (month bin keys); map to "YYYY-MM-01" for Date operations
             const month_starts = new Set(dates.map(d => d + "-01"));
@@ -1532,7 +1532,7 @@ function build_over_time_layout(dates: string[], peak_value: number): Partial<Pl
             for (let d = new Date(min_date); d <= end_date; d.setUTCDate(d.getUTCDate() + 1)) {
                 all_days.push(d.toISOString().slice(0, 10));
             }
-            if (layout.xaxis) (layout.xaxis as any).rangebreaks = [{ values: all_days.filter(d => !month_starts.has(d)) }];
+            xaxis.rangebreaks = [{ values: all_days.filter(d => !month_starts.has(d)) }];
         }
     }
 
@@ -1650,9 +1650,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
                 // Override title for "daily" since we show weekly granularity
                 if (!USE_OT_LINE_PLOT && TIME_AGGREGATION === "daily") {
-                    if (layout.title && typeof layout.title === 'object') {
-                        (layout.title as Partial<Plotly.DataTitle>).text = build_over_time_title("weekly", peak_bytes);
-                    }
+                    (layout.title as Partial<Plotly.DataTitle>).text = build_over_time_title("weekly", peak_bytes);
                 }
 
                 Plotly.newPlot(plot_element_id, plot_info as Plotly.Data[], layout, PLOTLY_CONFIG);
@@ -2024,7 +2022,6 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
 // Function to fetch and render histogram over asset or Dandiset IDs
 function load_histogram(dandiset_id: string): Promise<void> | string {
-    let by_asset_summary_tsv_url;
     const controls_el = document.getElementById("histogram");
     const plot_element = document.getElementById("histogram_plot");
     const section_el = (plot_element && plot_element.closest('.view-section')) as HTMLElement | null;
@@ -2054,7 +2051,7 @@ function load_histogram(dandiset_id: string): Promise<void> | string {
     if (dandiset_id === "archive") {
         return load_dandiset_histogram();
     } else {
-        by_asset_summary_tsv_url = `${BASE_TSV_URL}/${dandiset_id}/by_asset.tsv`;
+        const by_asset_summary_tsv_url = `${BASE_TSV_URL}/${dandiset_id}/by_asset.tsv`;
         return load_per_asset_histogram(by_asset_summary_tsv_url);
     }
 }
@@ -2070,14 +2067,13 @@ function load_dandiset_histogram(): Promise<void> {
         return response.json();
     })
     .then((data) => {
-        // Exclude 'archive' and cast IDs to strings; sort by bytes descending
+        // Sort by bytes descending
         const combined = Object.keys(data)
-            .map(dandiset_id => {
-                const raw_id = String(dandiset_id);
-                const bytes = data[dandiset_id].total_bytes_sent as number;
-                const requests = data[dandiset_id].total_number_of_requests as number;
-                const downloads = data[dandiset_id].total_number_of_downloads as number;
-                const views = data[dandiset_id].total_number_of_views as number;
+            .map(raw_id => {
+                const bytes = data[raw_id].total_bytes_sent as number;
+                const requests = data[raw_id].total_number_of_requests as number;
+                const downloads = data[raw_id].total_number_of_downloads as number;
+                const views = data[raw_id].total_number_of_views as number;
                 // Denominators of the scaled metrics; missing for Dandisets
                 // absent from the content derivatives (such as 'undetermined'),
                 // in which case the ratios come out as NaN and render as "--".
@@ -2226,9 +2222,8 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
             const data = rows.slice(1).map((row) => row.split("\t"));
 
             const asset_names = data.map((row) => {
-                let suffix, filename;
-                suffix = row[0].split(".").at(-1);
-                filename = suffix === "nwb" ? row[0].split("/").at(-1) : row[0];
+                const suffix = row[0].split(".").at(-1);
+                const filename = suffix === "nwb" ? row[0].split("/").at(-1) : row[0];
 
                 return filename;
             });
@@ -2360,7 +2355,7 @@ function load_cloud_histogram(dandiset_id: string, provider: "AWS" | "GCP", elem
         })
         .catch((error) => {
             console.error("Error:", error);
-            if (element) element.innerHTML = "";
+            element.innerHTML = "";
         });
 }
 
@@ -2487,7 +2482,7 @@ function match_region_to_feature(region: string, lookup: Record<string, number>,
     }
 
     // Try partial/substring match as last resort
-    if (country_lookup && country_lookup[country_code]) {
+    if (country_lookup[country_code]) {
         for (const [feat_norm, feat_idx] of country_lookup[country_code]) {
             if (norm_name.length > 3 && (feat_norm.includes(norm_name) || norm_name.includes(feat_norm))) {
                 return feat_idx;
@@ -2578,7 +2573,7 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void | void[] | [
     if (GEO_VIEW === "regions") {
         return Promise.all([
             topRegionsPromise,
-            load_geographic_choropleth(dandiset_id, plot_element_id, by_region_summary_tsv_url),
+            load_geographic_choropleth(plot_element_id, by_region_summary_tsv_url),
         ]);
     }
 
@@ -2782,7 +2777,7 @@ function world_basemap_style(theme: typeof DARK_THEME): object {
 }
 
 // Function to fetch and render choropleth over geography
-function load_geographic_choropleth(dandiset_id: string, plot_element_id: string, by_region_summary_tsv_url: string): Promise<void> {
+function load_geographic_choropleth(plot_element_id: string, by_region_summary_tsv_url: string): Promise<void> {
     const theme = getTheme();
     return Promise.all([
         load_choropleth_data(),
@@ -2952,7 +2947,7 @@ function load_geographic_choropleth(dandiset_id: string, plot_element_id: string
                     // place it cannot always go: the map is a window onto a
                     // world that carries on past both of its edges, so a
                     // region reaching one of them — the eastern tip of Russia
-                    // — is labelled off the side of the map, or at the far
+                    // — is labeled off the side of the map, or at the far
                     // side of it.  The hover is done by the page instead, in
                     // the map's own pixels; "skip" leaves Plotly out of it.
                     hoverinfo: "skip",
@@ -3184,6 +3179,6 @@ function drawn_map_bounds(plot_element: HTMLElement): { left: number; top: numbe
 }
 
 // format_bytes delegates to the pure utility, passing the current binary/decimal setting.
-function format_bytes(bytes: number, decimals = 2): string {
-    return format_bytes_pure(bytes, decimals, USE_BINARY);
+function format_bytes(bytes: number): string {
+    return format_bytes_pure(bytes, 2, USE_BINARY);
 }

@@ -5,8 +5,6 @@ updates:
     schedule:
       interval: "quarterly"
     rebase-strategy: "disabled"
-    reviewers:
-      - "CodyCBakerPhD"
     assignees:
       - "CodyCBakerPhD"
     labels: []
@@ -16,8 +14,6 @@ updates:
     schedule:
       interval: "quarterly"
     rebase-strategy: "disabled"
-    reviewers:
-      - "CodyCBakerPhD"
     assignees:
       - "CodyCBakerPhD"
     labels: []

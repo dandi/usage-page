@@ -1,6 +1,6 @@
 <div align="center">
   <picture>
-    <img alt="nwb2bids logo" src="src/assets/dandi-usage-logo.svg" width="200">
+    <img alt="DANDI usage logo" src="src/assets/dandi-usage-logo.svg" width="200">
   </picture>
 
   <h1 align="center">DANDI usage webpage (source)</h1>
@@ -29,11 +29,20 @@ Main webpage: https://usage.dandiarchive.org
 ## Configuration
 
 When deploying a fork that points at a different data repository, update the
-`BASE_URL` constant near the top of `src/plots.js`:
+`BASE_URL` constant in `src/plots.ts`:
 
 ```js
 const BASE_URL = "https://raw.githubusercontent.com/myorg/myrepo/main";
 ```
+
+A fork for a different archive also has to change:
+
+- in `src/plots.ts`, the addresses of the per-Dandiset titles, asset counts and
+  sizes (`DANDISET_ID_TO_TITLE_URL`, `DANDISET_ID_TO_NUMBER_OF_ASSETS_URL`,
+  `DANDISET_ID_TO_TOTAL_SIZE_URL`) and of the archive's landing pages
+  (`DANDI_ARCHIVE_DANDISET_URL`);
+- in `src/index.html`, the links to the source data repository;
+- in `src/scripts/build-region-info.mjs`, `COORDINATES_URL`.
 
 ## Development
 

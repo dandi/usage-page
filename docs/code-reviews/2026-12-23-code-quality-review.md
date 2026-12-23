@@ -22,6 +22,8 @@ Scope: every tracked file of `dandi/usage-page` at `5390450` except the data fil
 
 No changes have been applied: the pull request that carries this report adds the report and its changelog entry, and nothing else.
 
+Since then, groups 1 and 2 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their nine findings are marked `APPLIED`. Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
+
 ## Contents
 
 <details>
@@ -289,7 +291,7 @@ None: this is the first review of this repository.
 
 ### Dead code
 
-#### DC-1 — Two imports and one parameter in `plots.ts` are never read <a id="dc-1"></a>
+#### DC-1 — Two imports and one parameter in `plots.ts` are never read — `APPLIED` <a id="dc-1"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 3 places</summary>
@@ -302,7 +304,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DC-2 — Seven style rules match nothing the page can produce <a id="dc-2"></a>
+#### DC-2 — Seven style rules match nothing the page can produce — `APPLIED` <a id="dc-2"></a>
 
 <details>
 <summary>High confidence it's safe; src/styles.css, 7 rules, 33 lines</summary>
@@ -315,7 +317,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DC-3 — Guards and list entries in `plots.ts` that cannot take effect <a id="dc-3"></a>
+#### DC-3 — Guards and list entries in `plots.ts` that cannot take effect — `APPLIED` <a id="dc-3"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 9 places</summary>
@@ -331,7 +333,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DC-4 — Five pieces of configuration change nothing <a id="dc-4"></a>
+#### DC-4 — Five pieces of configuration change nothing — `APPLIED` <a id="dc-4"></a>
 
 <details>
 <summary>High confidence it's safe; configs/vitest.config.js, configs/tsconfig.json, .github/.codecov.yml, .github/dependabot.yml</summary>
@@ -606,7 +608,7 @@ None: this is the first review of this repository.
 
 ### Cleanup
 
-#### CL-1 — A raw NUL byte in a string literal hides `plot-helpers.ts` from text searches <a id="cl-1"></a>
+#### CL-1 — A raw NUL byte in a string literal hides `plot-helpers.ts` from text searches — `APPLIED` <a id="cl-1"></a>
 
 <details>
 <summary>High confidence it's safe; src/plot-helpers.ts:622, 1 byte</summary>
@@ -635,7 +637,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-3 — Twenty-one British spellings, against the project's own rule <a id="cl-3"></a>
+#### CL-3 — Twenty-one British spellings, against the project's own rule — `APPLIED` <a id="cl-3"></a>
 
 <details>
 <summary>High confidence it's safe; 9 files, comments and prose only</summary>
@@ -648,7 +650,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-4 — Prose and comments that name things that no longer exist <a id="cl-4"></a>
+#### CL-4 — Prose and comments that name things that no longer exist — `APPLIED` <a id="cl-4"></a>
 
 <details>
 <summary>High confidence it's safe; README.md, 3 comments in src/, 1 in stories/, 1 in configs/</summary>
@@ -678,7 +680,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-6 — Five `let` bindings are never reassigned, and three are declared before they have a value <a id="cl-6"></a>
+#### CL-6 — Five `let` bindings are never reassigned, and three are declared before they have a value — `APPLIED` <a id="cl-6"></a>
 
 <details>
 <summary>High confidence it's safe; src/plots.ts, 7 lines</summary>
@@ -708,7 +710,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-8 — The changelog's "Upcoming" section repeats its category headings <a id="cl-8"></a>
+#### CL-8 — The changelog's "Upcoming" section repeats its category headings — `APPLIED` <a id="cl-8"></a>
 
 <details>
 <summary>High confidence it's safe; CHANGELOG.md:3-144</summary>

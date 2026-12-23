@@ -12,7 +12,7 @@ export default {
  *
  * Only the <body> content is extracted: the inline <head> script that adds
  * the `preload` class to <html> never runs, so the body stays visible without
- * plots.js needing to remove it.
+ * plots.ts needing to remove it.
  */
 const bodyMatch = rawHTML.match(/<body[^>]*>([\s\S]*)<\/body>/i);
 const pageHTML = bodyMatch ? bodyMatch[1] : "";

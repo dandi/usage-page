@@ -19,7 +19,9 @@ repos:
   - id: codespell
     additional_dependencies:
     - tomli
-    exclude: '(gadm_admin1_simplified\.topojson|name_aliases\.json|region_info\.json|package-lock\.json)$'
+    args: ["--builtin", "clear,rare,en-GB_to_en-US"]
+    # CLAUDE.md spells out the British forms its own rule forbids.
+    exclude: '(CLAUDE\.md|gadm_admin1_simplified\.topojson|name_aliases\.json|region_info\.json|package-lock\.json)$'
 
 - repo: https://github.com/fsfe/reuse-tool
   rev: v6.2.0
