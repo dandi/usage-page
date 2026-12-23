@@ -6,6 +6,7 @@ import {
     missing_day_rangebreaks,
     over_time_layout,
     peak_plotted_value,
+    traces_in_axis_unit,
     single_trace_style,
 } from "../../src/plot-builders.js";
 
@@ -55,10 +56,42 @@ describe("byte_colorbar_ticks", () => {
 });
 
 describe("metric_yaxis", () => {
+    const settings = { metric: "bytes", peak_value: 3 * 1024 ** 4, log_scale: false, binary: false } as const;
+    const traces = [{ x: ["a", "b"], y: [3 * 1024 ** 4, 512 * 1024 ** 3] }, { x: ["a"], y: [0] }];
+
     it("names the units of bytes on a log scale, and only those", () => {
-        expect(metric_yaxis("bytes", true).ticktext).toEqual(["KB", "MB", "GB", "TB", "PB"]);
-        expect(metric_yaxis("views", true).ticktext).toBeUndefined();
-        expect(metric_yaxis("bytes", false)).toMatchObject({ type: "linear", ticksuffix: "B" });
+        expect(metric_yaxis({ ...settings, log_scale: true }).ticktext).toEqual(["KB", "MB", "GB", "TB", "PB"]);
+        expect(metric_yaxis({ ...settings, metric: "views", log_scale: true }).ticktext).toBeUndefined();
+        expect(metric_yaxis(settings)).toMatchObject({ type: "linear", ticksuffix: "B" });
+    });
+
+    it("counts in the binary unit the largest value calls for", () => {
+        const binary = { ...settings, binary: true };
+        expect(metric_yaxis(binary)).toMatchObject({ type: "linear", tickformat: "", ticksuffix: "TiB" });
+        expect(traces_in_axis_unit(traces, binary)).toEqual([{ x: ["a", "b"], y: [3, 0.5] }, { x: ["a"], y: [0] }]);
+        // Too few bytes for a prefix, and none at all
+        for (const peak_value of [1000, 0]) {
+            expect(metric_yaxis({ ...binary, peak_value }).ticksuffix).toBe("B");
+            expect(traces_in_axis_unit([{ y: [peak_value] }], { ...binary, peak_value })).toEqual([{ y: [peak_value] }]);
+        }
+    });
+
+    it("marks the binary units among the bytes on a log scale", () => {
+        const binary = { ...settings, log_scale: true, binary: true };
+        expect(metric_yaxis(binary)).toMatchObject({
+            type: "log",
+            ticksuffix: "",
+            tickvals: [1024, 1024 ** 2, 1024 ** 3, 1024 ** 4, 1024 ** 5],
+            ticktext: ["KiB", "MiB", "GiB", "TiB", "PiB"],
+        });
+        expect(traces_in_axis_unit(traces, binary)).toBe(traces);
+    });
+
+    it("leaves decimal units, and whatever is not bytes, to Plotly", () => {
+        const views = { ...settings, metric: "views", binary: true } as const;
+        expect(metric_yaxis(views)).toEqual(metric_yaxis({ ...views, binary: false }));
+        expect(traces_in_axis_unit(traces, views)).toBe(traces);
+        expect(traces_in_axis_unit(traces, settings)).toBe(traces);
     });
 });
 

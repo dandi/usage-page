@@ -7,6 +7,8 @@
 
 import type * as Plotly from "plotly.js-dist-min";
 import {
+    BINARY_BYTE_UNITS,
+    bytes_unit,
     color_with_alpha,
     days_between,
     DECIMAL_BYTE_UNITS,
@@ -61,8 +63,8 @@ export function peak_plotted_value(traces: Array<{ x: unknown; y: unknown }>, st
 
 // ── Axes ─────────────────────────────────────────────────────────────────────
 
-// The byte units an axis or a legend on a log scale is marked with, KB to PB,
-// each with the power of ten it stands for.
+// The byte units a legend on a log scale is marked with, KB to PB, each with
+// the power of ten it stands for.
 export const BYTE_TICKS = DECIMAL_BYTE_UNITS.slice(1, 6).map((unit, i) => ({ unit, exponent: 3 * (i + 1) }));
 
 /**
@@ -87,19 +89,53 @@ export function byte_colorbar_ticks(values: number[]): { values: number[]; label
     return { values: ticks, labels: ticks.map(label) };
 }
 
+/** What decides how a plot's values are written along its y-axis. */
+export interface ValueSettings {
+    metric: PlotMetric;
+    /** The largest plotted value, which the unit follows from. */
+    peak_value: number;
+    log_scale: boolean;
+    binary: boolean;
+}
+
 /**
- * Builds the y-axis options for a plot drawn in `metric`: byte plots get a "B"
- * tick suffix and named decade ticks on a log scale, every other metric is a
- * plain count or ratio.
+ * The unit to count a plot in ourselves, or null to leave that to Plotly.  The
+ * prefixes Plotly writes are decimal, so for binary ones it is handed the
+ * values already counted in the unit the title names.  A log scale can do
+ * without, its ticks being named one by one.
  */
-export function metric_yaxis(metric: PlotMetric, log_scale: boolean, tickformat = "~s"): Partial<Plotly.LayoutAxis> {
+function binary_unit({ metric, peak_value, log_scale, binary }: ValueSettings): { suffix: string; bytes: number } | null {
+    if (metric !== "bytes" || !binary || log_scale) return null;
+    const unit = bytes_unit(peak_value, true);
+    return { suffix: unit === "Bytes" ? "B" : unit, bytes: 1024 ** BINARY_BYTE_UNITS.indexOf(unit) };
+}
+
+/** `traces` with their values in the unit that `metric_yaxis` labels them in. */
+export function traces_in_axis_unit<T extends { y: number[] }>(traces: T[], settings: ValueSettings): T[] {
+    const unit = binary_unit(settings);
+    return unit ? traces.map((trace) => ({ ...trace, y: trace.y.map((value) => value / unit.bytes) })) : traces;
+}
+
+/**
+ * Builds the y-axis options for a plot of values such as `settings` describes:
+ * byte plots get the unit as a tick suffix, and ticks named by unit on a log
+ * scale; every other metric is a plain count or ratio.
+ */
+export function metric_yaxis(settings: ValueSettings, tickformat = "~s"): Partial<Plotly.LayoutAxis> {
+    const { metric, log_scale, binary } = settings;
     const is_bytes = metric === "bytes";
+    const unit = binary_unit(settings);
+    // What a log scale of bytes is marked with, kilobytes to petabytes
+    const named = log_scale && is_bytes;
+    const [units, step] = binary ? [BINARY_BYTE_UNITS, 1024] : [DECIMAL_BYTE_UNITS, 1000];
     return {
         type: log_scale ? "log" : "linear",
-        tickformat: log_scale ? "" : tickformat,
-        ticksuffix: log_scale || !is_bytes ? "" : "B",
-        tickvals: log_scale && is_bytes ? BYTE_TICKS.map(({ exponent }) => 10 ** exponent) : undefined,
-        ticktext: log_scale && is_bytes ? BYTE_TICKS.map(({ unit }) => unit) : undefined,
+        tickformat: log_scale || unit ? "" : tickformat,
+        // Otherwise a small part of a unit would read "100μPiB"
+        ...(unit && { exponentformat: "none" }),
+        ticksuffix: unit?.suffix ?? (is_bytes && !log_scale ? "B" : ""),
+        tickvals: named ? [1, 2, 3, 4, 5].map((power) => step ** power) : undefined,
+        ticktext: named ? units.slice(1, 6) : undefined,
     } as Partial<Plotly.LayoutAxis>;
 }
 
@@ -199,7 +235,7 @@ export function over_time_layout(
             ...(rangebreaks && { rangebreaks }),
         },
         yaxis: {
-            ...metric_yaxis(metric, log_scale, "s"),
+            ...metric_yaxis({ metric, peak_value, log_scale, binary }, "s"),
             automargin: true,
             title: {
                 // A log axis is easy to misread as a linear one, its ticks

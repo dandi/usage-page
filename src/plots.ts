@@ -78,6 +78,8 @@ import {
     over_time_title,
     peak_plotted_value,
     single_trace_style,
+    traces_in_axis_unit,
+    type ValueSettings,
 } from "./plot-builders.js";
 import { load as loadYaml } from "js-yaml";
 import Plotly from "plotly.js-dist-min";
@@ -590,9 +592,22 @@ function hover_metric_lines(plotted_metric: Metric, values: Partial<Record<Metri
         .join("");
 }
 
-/** The y-axis of a plot drawn in `metric`, on the scale the page is set to. */
-function build_metric_yaxis(metric: PlotMetric): Partial<Plotly.LayoutAxis> {
-    return metric_yaxis(metric, USE_LOG_SCALE);
+/** How the page is set to draw values of `metric`, the largest being `peak_value`. */
+function value_settings(metric: PlotMetric, peak_value: number): ValueSettings {
+    return { metric, peak_value, log_scale: USE_LOG_SCALE, binary: USE_BINARY };
+}
+
+/**
+ * Draws the over-time plot or the histogram, whose `traces` hold the values
+ * `settings` describes: bytes, whichever unit the y-axis ends up counting in.
+ */
+function draw_usage_plot(
+    plot_element_id: string,
+    traces: Array<{ y: number[] }>,
+    layout: Partial<Plotly.Layout>,
+    settings: ValueSettings,
+): void {
+    Plotly.newPlot(plot_element_id, traces_in_axis_unit(traces, settings) as Plotly.Data[], layout, PLOTLY_CONFIG);
 }
 
 // ── Settings ─────────────────────────────────────────────────────────────────
@@ -1419,7 +1434,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     layout.title!.text = over_time_title(OVER_TIME_METRIC, "weekly", peak_bytes, USE_BINARY);
                 }
 
-                Plotly.newPlot(plot_element_id, plot_info as Plotly.Data[], layout, PLOTLY_CONFIG);
+                draw_usage_plot(plot_element_id, plot_info, layout, value_settings(OVER_TIME_METRIC, peak_bytes));
                 set_plot_source_url(plot_element_id, tsv_url);
                 attach_legend_tooltips(plot_element_id, ASSET_TYPE_DESCRIPTIONS);
 
@@ -1602,11 +1617,12 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     });
                 }
 
-                const layout = build_over_time_layout(global_bins, peak_plotted_value(plot_info, USE_STACKED));
+                const peak = peak_plotted_value(plot_info, USE_STACKED);
+                const layout = build_over_time_layout(global_bins, peak);
                 if (!USE_OT_LINE_PLOT) layout.barmode = USE_STACKED ? "stack" : "overlay";
                 layout.legend = { title: { text: "Dandiset" } };
 
-                Plotly.newPlot(plot_element_id, plot_info as Plotly.Data[], layout, PLOTLY_CONFIG);
+                draw_usage_plot(plot_element_id, plot_info, layout, value_settings(OVER_TIME_METRIC, peak));
                 set_plot_source_url(plot_element_id, archive_tsv_url);
 
                 // Render archive table view even in grouped mode
@@ -1685,9 +1701,10 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                 }
             ];
 
-            const layout = build_over_time_layout(dates, peak_plotted_value(plot_info, USE_STACKED));
+            const peak = peak_plotted_value(plot_info, USE_STACKED);
+            const layout = build_over_time_layout(dates, peak);
 
-            Plotly.newPlot(plot_element_id, plot_info as Plotly.Data[], layout, PLOTLY_CONFIG);
+            draw_usage_plot(plot_element_id, plot_info, layout, value_settings(OVER_TIME_METRIC, peak));
             set_plot_source_url(plot_element_id, by_day_summary_tsv_url);
 
             // Render table view (sortable by column header click; default: bytes descending)
@@ -1817,10 +1834,11 @@ function load_dandiset_histogram(): Promise<void> {
             }
         ];
 
+        const values = value_settings(HISTOGRAM_METRIC, peak_plotted_value(plot_data, false));
         const layout = apply_theme({
             bargap: 0,
             title: {
-                text: histogram_plot_title(HISTOGRAM_METRIC, peak_plotted_value(plot_data, false), "Dandiset", USE_BINARY),
+                text: histogram_plot_title(HISTOGRAM_METRIC, values.peak_value, "Dandiset", USE_BINARY),
                 font: { size: 24 }
             },
             xaxis: {
@@ -1834,10 +1852,10 @@ function load_dandiset_histogram(): Promise<void> {
                 },
                 showticklabels: false,
             },
-            yaxis: build_metric_yaxis(HISTOGRAM_METRIC),
+            yaxis: metric_yaxis(values),
         });
 
-        Plotly.newPlot(plot_element_id, plot_data as Plotly.Data[], layout, PLOTLY_CONFIG);
+        draw_usage_plot(plot_element_id, plot_data, layout, values);
         set_plot_source_url(plot_element_id, ALL_DANDISET_TOTALS_URL);
 
         // Render table view (sortable by column header click; default: bytes descending)
@@ -1926,19 +1944,20 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
                 }
             ];
 
+            const values = value_settings(metric, peak_plotted_value(plot_data, false));
             const layout = apply_theme({
                 bargap: 0,
                 title: {
-                    text: histogram_plot_title(metric, peak_plotted_value(plot_data, false), "asset", USE_BINARY),
+                    text: histogram_plot_title(metric, values.peak_value, "asset", USE_BINARY),
                     font: { size: 24 }
                 },
                 xaxis: {
                     showticklabels: false,
                 },
-                yaxis: build_metric_yaxis(metric),
+                yaxis: metric_yaxis(values),
             });
 
-            Plotly.newPlot(plot_element_id, plot_data as Plotly.Data[], layout, PLOTLY_CONFIG);
+            draw_usage_plot(plot_element_id, plot_data, layout, values);
             set_plot_source_url(plot_element_id, by_asset_summary_tsv_url);
 
             // Render table view (sortable by column header click; default: bytes descending)
