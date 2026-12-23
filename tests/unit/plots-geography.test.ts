@@ -54,6 +54,12 @@ const EVERY_KIND_OF_REGION =
     "AWS/us-east-1\t8000000000\t5100\t1500\t420\n" +
     "VPN\t50000000\t10\t2\t1\n";
 
+/** Whether the resolution card is shown, and which of its choices are grayed out. */
+const resolution_state = () => ({
+    shown: by_id("geo_resolution_control").style.display !== "none",
+    disabled: Array.from(by_id("geo_resolution_control").querySelectorAll("input"), (radio) => radio.disabled),
+});
+
 /** The ring of a box, west/south to east/north, closed on its first corner. */
 const box = (west: number, south: number, east: number, north: number) => [
     [west, south],
@@ -585,7 +591,7 @@ describe("usage by region, as points", () => {
         expect(layout.geo.lonaxis.range[1] - layout.geo.lonaxis.range[0]).toBeCloseTo(360 * (800 / 1024));
         expect(layout.geo.bgcolor).toBe("#16213e");
         expect(url_params().get("map")).toBe("points");
-        expect(by_id("geo_resolution_control").style.display).toBe("none");
+        expect(resolution_state()).toEqual({ shown: true, disabled: [true, true] });
     });
 
     it("leaves a metric out of a marker's hover text when the summary gives no number for it", async () => {
@@ -638,7 +644,7 @@ describe("the geographic views", () => {
         expect(by_id("geo_table_section").style.display).toBe("");
         expect(by_id("top_regions_table").style.display).toBe("");
         expect(by_id("aws_histogram").style.display).toBe("none");
-        expect(by_id("geo_resolution_control").style.display).toBe("none");
+        expect(resolution_state()).toEqual({ shown: true, disabled: [true, true] });
         expect(url_params().get("map")).toBe("table");
 
         choose("geo_view", "gcp");
@@ -655,7 +661,7 @@ describe("the geographic views", () => {
         choose("geo_view", "regions");
         await settle();
         expect(by_id("geography_heatmap").style.display).toBe("");
-        expect(by_id("geo_resolution_control").style.display).toBe("");
+        expect(resolution_state()).toEqual({ shown: true, disabled: [false, false] });
         expect(plot_calls("geography_heatmap")).toHaveLength(drawn + 1);
         expect(url_params().has("map")).toBe(false);
     });
