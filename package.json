@@ -46,7 +46,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "ast-v8-to-istanbul": "^1.0.7",
     "chromatic": "^19.0.3",
-    "cldr-subdivisions-full": "^48.2.0",
+    "cldr-subdivisions-full": "^49.0.0",
     "iso-3166": "^4.4.0",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
