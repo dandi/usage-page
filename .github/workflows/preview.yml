@@ -25,16 +25,11 @@ jobs:
         if: github.event.action != 'closed'
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
+      - name: Set up
         if: github.event.action != 'closed'
-        uses: actions/setup-node@v7
+        uses: ./.github/actions/setup
         with:
           node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        if: github.event.action != 'closed'
-        run: npm ci
 
       - name: Build site
         if: github.event.action != 'closed'

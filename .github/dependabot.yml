@@ -10,7 +10,10 @@ updates:
     labels: []
 
   - package-ecosystem: "github-actions"
-    directory: "/"
+    # "/" covers the workflows alone; an action of our own needs naming.
+    directories:
+      - "/"
+      - "/.github/actions/setup"
     schedule:
       interval: "quarterly"
     rebase-strategy: "disabled"
