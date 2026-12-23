@@ -2,6 +2,7 @@ import { test as base, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { setupDataMocks } from "../fixtures/page-mocks.js";
 
 const COVERAGE_ENABLED = process.env.PW_COVERAGE === "1";
 const COVERAGE_RAW_OUTPUT_DIR = resolve(process.cwd(), "coverage", "integration", "raw");
@@ -137,4 +138,18 @@ test.describe("DANDI Access Page", () => {
         });
         expect(gap).toBeLessThanOrEqual(1);
     });
+
+    // Regression: Plotly draws at least five labels unless told where they go,
+    // so a lone bar's would read "2023.8" or name one month three times over.
+    for (const [aggregation, label] of [
+        ["monthly", "2024-01"],
+        ["yearly", "2024"],
+    ]) {
+        test(`${aggregation} plot of a single bar is labeled once`, async ({ page }) => {
+            // Every day of the mocked data is in January 2024
+            await setupDataMocks(page);
+            await page.goto(`/?aggregation=${aggregation}`);
+            await expect(page.locator("#over_time_plot .xtick text")).toHaveText([label]);
+        });
+    }
 });

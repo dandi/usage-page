@@ -121,6 +121,21 @@ describe("over_time_layout", () => {
         expect(layout.xaxis).not.toHaveProperty("rangebreaks");
     });
 
+    it.each([
+        ["daily", ["2024-02-27", "2024-03-03"], ["2024-02-27", "2024-03-04"]],
+        ["weekly", ["2024-01-01", "2024-02-05"], ["2024-01-01", "2024-02-12"]],
+        // The longest five months there are, and the shortest six
+        ["monthly", ["2023-03", "2023-08"], ["2022-09", "2023-03"]],
+        ["yearly", ["2020", "2025"], ["2019", "2025"]],
+    ] as const)("labels the bins themselves on %s plots of six or fewer", (aggregation, six, seven) => {
+        const labeled = (dates: readonly string[]) =>
+            over_time_layout([...dates], 9, { ...settings, aggregation }).xaxis!.tickvals;
+        expect(labeled([six[0]])).toEqual([six[0]]);
+        expect(labeled(six)).toEqual(six);
+        expect(labeled(seven)).toBeUndefined();
+        expect(labeled([])).toBeUndefined();
+    });
+
     it("says so when it is cumulative and on a log scale", () => {
         const layout = over_time_layout(["2024-01"], 9, { ...settings, metric: "views", cumulative: true, log_scale: true });
         expect(layout.title).toMatchObject({ text: "Total views to date" });

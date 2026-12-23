@@ -199,6 +199,18 @@ export function missing_day_rangebreaks(dates: string[], aggregation: TimeAggreg
     return [{ values: days.filter((day) => !with_data.has(day)) }];
 }
 
+/**
+ * What to label on the x-axis of a plot of six bins or fewer, gaps included:
+ * the bins there is data for.  Plotly looks for at least five labels whatever
+ * there is to label, so with so few bins some would fall in between, reading
+ * "2025.6" on a yearly axis and repeating a month on a monthly one.  Undefined
+ * for a longer plot, which Plotly labels well by itself.
+ */
+function few_bins_to_label(dates: string[], aggregation: TimeAggregation): string[] | undefined {
+    const days = (Date.parse(dates[dates.length - 1]) - Date.parse(dates[0])) / 86_400_000;
+    return days <= 5 * TIME_BINS[aggregation].longest_days ? dates : undefined;
+}
+
 /** The settings the over-time plot's layout depends on. */
 export interface OverTimeSettings {
     metric: RawPlotMetric;
@@ -232,6 +244,7 @@ export function over_time_layout(
             automargin: true,
             title: { text: TIME_BINS[aggregation].axis_title, standoff: 12 },
             tickformat: TIME_BINS[aggregation].tick_format,
+            tickvals: few_bins_to_label(dates, aggregation),
             ...(rangebreaks && { rangebreaks }),
         },
         yaxis: {

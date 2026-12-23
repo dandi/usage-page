@@ -64,6 +64,7 @@
 
 ### 🐛 Bug Fix
 
+- Labeled exactly the bars there are in an over-time plot of six or fewer, whose labels had fallen between them, reading "2025.6" for a year or repeating a month. ([#335](https://github.com/dandi/usage-page/pull/335))
 - Restored the Dandiset titles in the selector, tables and hover labels, missing since October 2026, when the file they are read from moved to `dandi-cache`'s `dist` branch as gzipped JSONL. ([#304](https://github.com/dandi/usage-page/pull/304))
 - Counted the y-axes in binary units, as the plots' titles and hover text already did, when the "Prefix" setting asks for them. ([#336](https://github.com/dandi/usage-page/pull/336))
 - Kept the per-Dandiset histogram's bars ranked side by side when Dandisets have no titles, rather than spread out by Dandiset ID with gaps between them. ([#304](https://github.com/dandi/usage-page/pull/304))
