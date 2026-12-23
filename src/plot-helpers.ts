@@ -221,10 +221,13 @@ export function format_dandiset_label(id: string, titles: Record<string, string>
 // ── Default map view ──────────────────────────────────────────────────────────
 
 /**
- * Where both map views open, in degrees: the longitude of the middle of the
- * contiguous United States, which is where most of the archive's traffic is
- * served to, and a latitude south of it, so that the view takes in Australia,
- * New Zealand and the south of South America rather than the Arctic.
+ * Where both map views open at every width, in degrees: the longitude of the
+ * middle of the contiguous United States, which is where most of the archive's
+ * traffic is served to, and a latitude south of it, so that the view takes in
+ * Australia, New Zealand and the south of South America rather than the Arctic.
+ *
+ * A map wide enough to open on the whole world shows each place on it once, its
+ * two ends meeting in Asia, half way around the world from this longitude.
  */
 const MAP_DEFAULT_CENTER = { latitude: 20, longitude: -98 };
 
@@ -250,29 +253,6 @@ const PLOTLY_VERTICAL_MARGIN_PX = PLOTLY_DEFAULT_MARGIN_PX.top + PLOTLY_DEFAULT_
 function default_view_longitude_fraction(map_width_px: number): number {
     return Math.min(1, map_width_px / WORLD_VIEW_WIDTH_PX);
 }
-
-/**
- * The longitude both maps of this width open centered on: the middle of the
- * United States, pulled back to where the world still fills the view.
- *
- * Neither map has anything to show past the ends of the world.  A `geo`
- * subplot draws empty paper there; a tiled map repeats the world instead,
- * which looks like more map but is the same places over again, so that a view
- * wide enough to hold the whole world would open on some of it twice.  Only
- * one center shows every place once at that width, so a wide map opens on the
- * middle of the world and a narrow one on the United States.  Panning still
- * carries on past either end, where the repeats are what the map is made of.
- *
- * @param map_width_px - Width of the map's container element.
- * @returns The longitude of the center of the default view, in degrees.
- */
-function default_view_longitude(map_width_px: number): number {
-    const half_span = 180 * default_view_longitude_fraction(map_width_px);
-    const limit = 180 - half_span;
-    return Math.max(WORLD_MIDDLE_LONGITUDE - limit, Math.min(WORLD_MIDDLE_LONGITUDE + limit, MAP_DEFAULT_CENTER.longitude));
-}
-
-const WORLD_MIDDLE_LONGITUDE = 10;
 
 /**
  * The view the choropleth — a MapLibre `map` subplot, which zooms in powers of
@@ -301,7 +281,7 @@ export function default_choropleth_view(map_width_px: number, drawn_width_px?: n
     const drawn_width = Math.max(1, drawn_width_px ?? map_width_px - PLOTLY_HORIZONTAL_MARGIN_PX);
     const zoom = Math.log2(drawn_width / (512 * default_view_longitude_fraction(map_width_px)));
     return {
-        center: { lat: MAP_DEFAULT_CENTER.latitude, lon: default_view_longitude(map_width_px) },
+        center: { lat: MAP_DEFAULT_CENTER.latitude, lon: MAP_DEFAULT_CENTER.longitude },
         zoom: zoom,
         min_zoom: zoom - 0.15,
     };
@@ -329,11 +309,11 @@ export function default_points_view(map_width_px: number, map_height_px: number)
     const drawn_height = Math.max(1, map_height_px - PLOTLY_VERTICAL_MARGIN_PX);
     const latitude_span = Math.min(180, (longitude_span * drawn_height) / drawn_width);
 
-    // The window is pulled back inside the ends of the world in longitude the
-    // same way the choropleth's is, and in latitude too, which only this map
-    // needs: a tiled map is framed by a zoom rather than by a window and has
-    // no way to ask for more latitude than there is.
-    const longitude = default_view_longitude(map_width_px);
+    // Pulled back inside the poles, which only this map needs: a tiled map is
+    // framed by a zoom rather than by a window and has no way to ask for more
+    // latitude than there is.  Longitude needs no such limit, since the map is
+    // turned to face the middle of whatever window it is given.
+    const { longitude } = MAP_DEFAULT_CENTER;
     const latitude = Math.max(
         -(90 - latitude_span / 2),
         Math.min(90 - latitude_span / 2, MAP_DEFAULT_CENTER.latitude),

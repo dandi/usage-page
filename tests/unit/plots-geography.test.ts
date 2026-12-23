@@ -232,7 +232,7 @@ describe("usage by region, as countries", () => {
                     { id: "borders", type: "line", source: "borders", paint: { "line-color": "#3a4670" } },
                 ],
             },
-            center: { lat: 20 },
+            center: { lat: 20, lon: -98 },
         });
         expect(layout.map.minzoom).toBeCloseTo(layout.map.zoom - 0.15);
         expect(fake_map().setMinZoom).toHaveBeenCalledWith(layout.map.minzoom);
