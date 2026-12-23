@@ -7,7 +7,8 @@
 // ── The page's closed sets of choices ────────────────────────────────────────
 //
 // Each is listed once, and its type derived from the list, so that a table
-// keyed by one (a Record) does not compile while it lacks a member.
+// keyed by one (a Record) does not compile while it lacks a member.  The first
+// member is the page's default.
 
 /** The time bins the over-time section can be aggregated into. */
 export const TIME_AGGREGATIONS = ["daily", "weekly", "monthly", "yearly"] as const;
