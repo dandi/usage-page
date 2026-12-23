@@ -18,6 +18,10 @@ export default defineConfig({
     build: {
         outDir: "../dist",
         emptyOutDir: true,
+        // In kB, and just above what the one bundle comes to, nearly all of it
+        // Plotly.  At the default of 500 every build would print a notice, and
+        // the weekly workflow mails about any it finds.
+        chunkSizeWarningLimit: 5000,
     },
     define: {
         __APP_VERSION__: JSON.stringify(version),
