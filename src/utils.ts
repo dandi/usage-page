@@ -44,6 +44,8 @@ interface TimeBin {
     table_title: string;
     /** Heads the table's date column. */
     date_label: string;
+    /** How many days the longest of these bins lasts. */
+    longest_days: number;
 }
 
 export const TIME_BINS: Record<TimeAggregation, TimeBin> = {
@@ -54,6 +56,7 @@ export const TIME_BINS: Record<TimeAggregation, TimeBin> = {
         hover_prefix: "",
         table_title: "Usage per day",
         date_label: "Date",
+        longest_days: 1,
     },
     weekly: {
         title_suffix: "per week",
@@ -62,6 +65,7 @@ export const TIME_BINS: Record<TimeAggregation, TimeBin> = {
         hover_prefix: "Week of ",
         table_title: "Usage per week",
         date_label: "Week of",
+        longest_days: 7,
     },
     monthly: {
         title_suffix: "per month",
@@ -70,6 +74,7 @@ export const TIME_BINS: Record<TimeAggregation, TimeBin> = {
         hover_prefix: "Month: ",
         table_title: "Usage per month",
         date_label: "Month",
+        longest_days: 31,
     },
     yearly: {
         title_suffix: "per year",
@@ -78,6 +83,7 @@ export const TIME_BINS: Record<TimeAggregation, TimeBin> = {
         hover_prefix: "Year: ",
         table_title: "Usage per year",
         date_label: "Year",
+        longest_days: 366,
     },
 };
 

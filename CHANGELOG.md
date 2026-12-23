@@ -64,6 +64,7 @@
 
 ### 🐛 Bug Fix
 
+- Labeled exactly the bars there are in an over-time plot of six or fewer, whose labels had fallen between them, reading "2025.6" for a year or repeating a month. ([#335](https://github.com/dandi/usage-page/pull/335))
 - Restored the Dandiset titles in the selector, tables and hover labels, missing since October 2026, when the file they are read from moved to `dandi-cache`'s `dist` branch as gzipped JSONL. ([#304](https://github.com/dandi/usage-page/pull/304))
 - Kept the per-Dandiset histogram's bars ranked side by side when Dandisets have no titles, rather than spread out by Dandiset ID with gaps between them. ([#304](https://github.com/dandi/usage-page/pull/304))
 - Drew the region map over a plain background when CARTO's basemap cannot be loaded, rather than replacing the whole map with "Failed to load data for geographic choropleth.", which CARTO's move to API-keyed basemaps had left every visitor seeing. CARTO and OpenStreetMap are now credited only while their basemap is drawn. ([#300](https://github.com/dandi/usage-page/pull/300))
