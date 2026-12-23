@@ -269,7 +269,8 @@ function default_view_longitude_fraction(map_width_px: number): number {
  *                         leaves around it, which is what that much of the
  *                         world has to be zoomed to fit across.  Defaults to
  *                         the container less Plotly's own margins.
- * @returns The MapLibre `center`, `zoom` and `minzoom` of the default view.
+ * @returns The MapLibre `center` and `zoom` of the default view, and the
+ *          `min_zoom` to give its map, which Plotly's layout has no name for.
  *          The minimum sits just below the default so the view can always be
  *          restored by zooming out, without letting the map be pulled back so
  *          far that the world no longer fills it.

@@ -2474,7 +2474,6 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
             style: world_basemap_style(theme),
             center: default_view.center,
             zoom: default_view.zoom,
-            minzoom: default_view.min_zoom,
         };
 
         // Returned so that a draw that fails, or anything thrown while wiring
