@@ -1,6 +1,6 @@
 {
   "name": "access-page",
-  "version": "1.29.4",
+  "version": "1.29.5",
   "description": "Visualizations of data usage across the archive.",
   "private": true,
   "type": "module",
@@ -37,7 +37,7 @@
   "homepage": "https://github.com/dandi/access-page#readme",
   "devDependencies": {
     "@chromatic-com/playwright": "^1.1.2",
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "^1.66.1",
     "@storybook/html-vite": "^11.0.7",
     "@types/node": "^26.6.12",
     "@types/plotly.js": "^3.0.10",
@@ -51,14 +51,14 @@
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",
     "jsdom": "^31.3.0",
-    "prettier": "^3.9.6",
+    "prettier": "^3.10.3",
     "storybook": "^11.0.7",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource/source-sans-3": "^5.3.1",
+    "@fontsource/source-sans-3": "^5.3.2",
     "js-yaml": "^5.6.1",
     "plotly.js-dist-min": "^3.6.0",
     "topojson-client": "^3.1.0",
