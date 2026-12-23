@@ -22,7 +22,7 @@ Scope: every tracked file of `dandi/usage-page` at `5390450` except the data fil
 
 No changes have been applied: the pull request that carries this report adds the report and its changelog entry, and nothing else.
 
-Since then, groups 1 to 3 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their seventeen findings are marked `APPLIED`. Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
+Since then, groups 1 to 3 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their seventeen findings are marked `APPLIED`. Group 4 followed in [dandi/usage-page#321](https://github.com/dandi/usage-page/pull/321); of [DUP-5](#dup-5), the daily branch still waits on [NV-11](#nv-11). Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
 
 ## Contents
 
@@ -409,7 +409,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-3 — Six hand-written parsers read the same five-column table <a id="dup-3"></a>
+#### DUP-3 — Six hand-written parsers read the same five-column table — `APPLIED` <a id="dup-3"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/utils.ts and src/plots.ts, 6 places</summary>
@@ -422,7 +422,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-4 — Trace styling is repeated seven times in two shapes <a id="dup-4"></a>
+#### DUP-4 — Trace styling is repeated seven times in two shapes — `APPLIED` <a id="dup-4"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/plots.ts, 7 places</summary>
@@ -435,7 +435,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-5 — Three copies of a day-by-day enumeration, one of which has drifted <a id="dup-5"></a>
+#### DUP-5 — Three copies of a day-by-day enumeration, one of which has drifted — `PARTLY APPLIED` <a id="dup-5"></a>
 
 <details>
 <summary>Medium confidence it's safe as proposed; src/plots.ts:1497-1536</summary>
@@ -448,7 +448,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-6 — The ladder of byte units is spelled five times <a id="dup-6"></a>
+#### DUP-6 — The ladder of byte units is spelled five times — `APPLIED` <a id="dup-6"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/utils.ts and src/plots.ts, 5 places</summary>
@@ -461,7 +461,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-7 — Fourteen fetches repeat the status check, in seven wordings <a id="dup-7"></a>
+#### DUP-7 — Fourteen fetches repeat the status check, in seven wordings — `APPLIED` <a id="dup-7"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/plots.ts, 14 call sites</summary>
@@ -515,7 +515,7 @@ None: this is the first review of this repository.
 
 ### Consolidation
 
-#### CON-1 — One region table is downloaded and parsed four times for every redraw <a id="con-1"></a>
+#### CON-1 — One region table is downloaded and parsed four times for every redraw — `APPLIED` <a id="con-1"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/plots.ts, 4 pipelines over one file</summary>

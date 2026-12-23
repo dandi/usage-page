@@ -84,6 +84,26 @@ export async function fetchWithRetry(url: string, options: RequestInit = {}, max
     throw new Error("fetchWithRetry: exhausted retries");
 }
 
+/**
+ * Fetches `url` once, without fetchWithRetry's retries, and rejects with the
+ * message `failure` words for any response that is not a success.
+ */
+async function fetch_ok(url: string, failure: (response: Response) => string): Promise<Response> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(failure(response));
+    return response;
+}
+
+/** The body of `url` as text; see fetch_ok for how it fails. */
+export async function fetch_text(url: string, failure: (response: Response) => string): Promise<string> {
+    return (await fetch_ok(url, failure)).text();
+}
+
+/** The body of `url` as parsed JSON; see fetch_ok for how it fails. */
+export async function fetch_json(url: string, failure: (response: Response) => string): Promise<any> {
+    return (await fetch_ok(url, failure)).json();
+}
+
 // ── Gzip decoding ─────────────────────────────────────────────────────────────
 
 /**
