@@ -60,7 +60,7 @@
   },
   "dependencies": {
     "@fontsource/source-sans-3": "^5.3.1",
-    "js-yaml": "^4.3.2",
+    "js-yaml": "^5.6.1",
     "plotly.js-dist-min": "^3.6.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
