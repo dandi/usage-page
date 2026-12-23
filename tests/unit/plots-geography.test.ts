@@ -710,6 +710,20 @@ describe("the geographic views", () => {
         });
     });
 
+    it("marks both maps' legends in binary units when those are chosen", async () => {
+        serve("/by_region.tsv", HEADER + "USA/CA\t5000000000000\t1\t1\t1\nGB/England\t2000000\t1\t1\t1\n");
+        await load_page({ url: "/?prefix=binary&map=points" });
+        const points = last_plot("geography_heatmap").data[0].marker.colorbar;
+        expect(points.ticktext).toEqual(["1 KiB", "1 MiB", "1 GiB", "1 TiB"]);
+        expect(points.tickvals).toEqual([1, 2, 3, 4].map((power) => Math.log10(1024 ** power)));
+
+        choose("geo_view", "regions");
+        await settle();
+        const regions = last_plot("geography_heatmap").data[0].colorbar;
+        expect(regions.ticktext).toEqual(["1 MiB", "1 GiB", "1 TiB"]);
+        expect(regions.tickvals).toEqual(points.tickvals.slice(1));
+    });
+
     it("asks for the summary again after a request for it failed", async () => {
         serve("/archive/by_region.tsv", not_found);
         await load_page();

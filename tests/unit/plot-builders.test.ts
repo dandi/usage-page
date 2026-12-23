@@ -42,16 +42,24 @@ describe("peak_plotted_value", () => {
 
 describe("byte_colorbar_ticks", () => {
     it("names the units around the values", () => {
-        expect(byte_colorbar_ticks([6.2, 11])).toEqual({ values: [6, 9, 12], labels: ["1 MB", "1 GB", "1 TB"] });
+        expect(byte_colorbar_ticks([6.2, 11], false)).toEqual({ values: [6, 9, 12], labels: ["1 MB", "1 GB", "1 TB"] });
+    });
+
+    it("names the binary units where those fall instead", () => {
+        expect(byte_colorbar_ticks([6.2, 11.5], true)).toEqual({
+            values: [2, 3, 4].map((power) => Math.log10(1024 ** power)),
+            labels: ["1 MiB", "1 GiB", "1 TiB"],
+        });
+        expect(byte_colorbar_ticks([9], true)).toEqual({ values: [9, 10], labels: ["10^9", "10^10"] });
     });
 
     it("marks the ends of a range that holds fewer than two units", () => {
-        expect(byte_colorbar_ticks([7.4, 7.6])).toEqual({ values: [7, 8], labels: ["10^7", "10^8"] });
-        expect(byte_colorbar_ticks([9])).toEqual({ values: [9, 10], labels: ["1 GB", "10^10"] });
+        expect(byte_colorbar_ticks([7.4, 7.6], false)).toEqual({ values: [7, 8], labels: ["10^7", "10^8"] });
+        expect(byte_colorbar_ticks([9], false)).toEqual({ values: [9, 10], labels: ["1 GB", "10^10"] });
     });
 
     it("has none without values", () => {
-        expect(byte_colorbar_ticks([])).toBeNull();
+        expect(byte_colorbar_ticks([], false)).toBeNull();
     });
 });
 

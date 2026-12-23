@@ -69,9 +69,9 @@ import {
     type RegionFeature,
 } from "./map-geometry.js";
 import {
-    BYTE_TICKS,
     REMAINDER_COLOR,
     byte_colorbar_ticks,
+    byte_marks,
     grouped_trace_style,
     metric_yaxis,
     over_time_layout,
@@ -2187,6 +2187,9 @@ function load_geography(dandiset_id: string): Promise<void> {
                 }
             });
 
+            // Up to 1 TB
+            const legend_marks = byte_marks(USE_BINARY).slice(0, 4);
+
             const plot_info = [
                 {
                     type: "scattergeo",
@@ -2200,9 +2203,8 @@ function load_geography(dandiset_id: string): Promise<void> {
                         colorscale: "Viridis",
                         colorbar: {
                             title: "Bytes (log scale)",
-                            // Up to 1 TB
-                            tickvals: BYTE_TICKS.slice(0, 4).map(({ exponent }) => exponent),
-                            ticktext: BYTE_TICKS.slice(0, 4).map(({ unit }) => `1 ${unit}`),
+                            tickvals: legend_marks.map(({ exponent }) => exponent),
+                            ticktext: legend_marks.map(({ unit }) => `1 ${unit}`),
                             ticks: "outside",
                             tickfont: colorbar_font(),
                         },
@@ -2383,7 +2385,7 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
             locations.map((id, index) => [String(id), hover_texts[index]]),
         );
 
-        const ticks = byte_colorbar_ticks(z_values);
+        const ticks = byte_colorbar_ticks(z_values, USE_BINARY);
         const colorbar_config = {
             title: "Bytes (log scale)",
             ...(ticks && { tickvals: ticks.values, ticktext: ticks.labels }),
