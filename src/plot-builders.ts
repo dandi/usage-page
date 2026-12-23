@@ -5,7 +5,7 @@
  * is up to plots.ts.
  */
 
-import type Plotly from "plotly.js-dist-min";
+import type * as Plotly from "plotly.js-dist-min";
 import {
     color_with_alpha,
     days_between,

@@ -955,7 +955,7 @@ Each item here would change what the page, its visitors or its maintainers see, 
 
 </details>
 
-#### NV-20 — Versions behind their latest release <a id="nv-20"></a>
+#### NV-20 — Versions behind their latest release — `APPLIED` <a id="nv-20"></a>
 
 <details>
 <summary>Decide when to take Plotly 4 and the other major versions that Dependabot will propose</summary>

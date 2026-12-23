@@ -158,6 +158,9 @@ function apply_theme(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
 // GitHub (the target is read from the plot element's data-source-data-url
 // attribute, set via set_plot_source_url() at each render site).
 const PLOTLY_CONFIG: Partial<Plotly.Config> = {
+    // On unless turned off, this button would send the plot's data to Plotly's
+    // own server.
+    showSendToCloud: false,
     modeBarButtonsToRemove: ['toImage' as Plotly.ModeBarDefaultButtons],
     modeBarButtonsToAdd: [
         [
@@ -1413,7 +1416,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
                 // Override title for "daily" since we show weekly granularity
                 if (!USE_OT_LINE_PLOT && TIME_AGGREGATION === "daily") {
-                    (layout.title as Partial<Plotly.DataTitle>).text = over_time_title(OVER_TIME_METRIC, "weekly", peak_bytes, USE_BINARY);
+                    layout.title!.text = over_time_title(OVER_TIME_METRIC, "weekly", peak_bytes, USE_BINARY);
                 }
 
                 Plotly.newPlot(plot_element_id, plot_info as Plotly.Data[], layout, PLOTLY_CONFIG);

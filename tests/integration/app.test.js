@@ -99,6 +99,26 @@ test.describe("DANDI Access Page", () => {
         await expect(page.locator("#geography_heatmap, #geo_table_section").first()).toBeVisible();
     });
 
+    // Plotly fills the toolbars with buttons of its own, and a new version may
+    // bring more: version 4 came with one that sends a plot's data to Plotly.
+    test("plot toolbars hold only the buttons meant for them", async ({ page }) => {
+        const select_and_zoom = ["Box Select", "Lasso Select", "Zoom in", "Zoom out"];
+        const chart = ["Zoom", "Pan", ...select_and_zoom, "Autoscale", "Reset axes"];
+        const own = ["Download plot as PNG", "Download plot as SVG", "View source data on GitHub"];
+        const expected = {
+            over_time_plot: [...chart, ...own],
+            histogram_plot: [...chart, ...own],
+            geography_heatmap: ["Pan", ...select_and_zoom, "Reset view", ...own],
+        };
+
+        for (const [id, titles] of Object.entries(expected)) {
+            // Plotly's logo is a button too, whose title carries its version.
+            const buttons = page.locator(`#${id} .modebar-btn:not(.plotlyjsicon)`);
+            await expect(buttons.first()).toBeAttached({ timeout: 30_000 });
+            expect(await buttons.evaluateAll((all) => all.map((button) => button.dataset.title)), id).toEqual(titles);
+        }
+    });
+
     // Regression: loading straight into the histogram table view (a refresh on
     // a deep link) used to reserve the height of the plot and the table
     // stacked, leaving a band of whitespace between the table and the
