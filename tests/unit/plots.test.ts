@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     after_each,
@@ -34,6 +36,8 @@ vi.mock("plotly.js-dist-min", () => ({ default: (globalThis as any).__plots_harn
 install_environment();
 beforeEach(before_each);
 afterEach(after_each);
+
+const STYLES = readFileSync(resolve(__dirname, "../../src/styles.css"), "utf8");
 
 // ── Page load ────────────────────────────────────────────────────────────────
 
@@ -170,6 +174,34 @@ describe("page load", () => {
 // ── Theme ────────────────────────────────────────────────────────────────────
 
 describe("theme", () => {
+    // Plotly cannot read the stylesheet's variables, so plots.ts repeats them
+    it.each([
+        ["dark", ":root"],
+        ["light", '[data-theme="light"]'],
+    ] as const)("draws the plots in the stylesheet's %s colors", async (theme, selector) => {
+        const block = STYLES.slice(STYLES.indexOf(`${selector} {`));
+        const css_color = (name: string) =>
+            block.slice(0, block.indexOf("}")).match(new RegExp(`--color-${name}: (#[0-9a-f]{6});`))?.[1];
+
+        await load_page({ url: "/?map=points", theme });
+        const { data, layout } = last_plot("over_time_plot");
+        expect({
+            surface: layout.paper_bgcolor,
+            text: layout.font.color,
+            border: layout.xaxis.gridcolor,
+            "text-secondary": layout.xaxis.tickfont.color,
+            accent: data[0].marker.color,
+            bg: last_plot("geography_heatmap").layout.geo.lakecolor,
+        }).toEqual({
+            surface: css_color("surface"),
+            text: css_color("text"),
+            border: css_color("border"),
+            "text-secondary": css_color("text-secondary"),
+            accent: css_color("accent"),
+            bg: css_color("bg"),
+        });
+    });
+
     it("opens in dark mode when nothing is stored and the browser states no preference", async () => {
         await load_page();
         expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
