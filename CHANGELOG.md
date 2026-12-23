@@ -4,6 +4,7 @@
 
 ### 🚀 Enhancement
 
+- Opened both maps centered on the United States at every width, where a wide one had opened on the middle of the world; the edges of a whole-world view now meet in Asia. ([#322](https://github.com/dandi/usage-page/pull/322))
 - Added a "Grid Lines" setting that hides the grid of the over-time and per-Dandiset plots; it is on by default. ([#312](https://github.com/dandi/usage-page/pull/312))
 - Drew the region map over Natural Earth's land and borders, shipped with the page, instead of CARTO's basemap, so the map no longer sends visitors' addresses to CARTO or needs its API key; it no longer shows CARTO's place names. ([#307](https://github.com/dandi/usage-page/pull/307))
 - Restored CARTO's basemap under the region map by passing it the API key CARTO now requires, read at build time from `CARTO_API_KEY` (the repository's Actions variable of that name, for deploys and previews). ([#303](https://github.com/dandi/usage-page/pull/303))

@@ -385,12 +385,10 @@ describe("default_choropleth_view", () => {
         expect(tiled_map_longitude_span(1000, view.zoom)).toBeCloseTo(360);
     });
 
-    it("pulls a view that would run off the end of the world back inside it", () => {
-        // A tiled map repeats the world to either side rather than leaving
-        // empty paper there, and hovering one of those repeats pops its label
-        // at the far side of the map, where the place it names really is.
-        expect(default_choropleth_view(2048).center.lon).toBeCloseTo(10);
-        expect(default_choropleth_view(800).center.lon).toBeCloseTo(-29.375);
+    it("stays centered on the United States at every width", () => {
+        for (const width of [300, 800, 1024, 2048]) {
+            expect(default_choropleth_view(width).center).toEqual({ lat: 20, lon: -98 });
+        }
     });
 
     it("opens on the same longitude as the points map of that width", () => {
@@ -435,18 +433,16 @@ describe("default_points_view", () => {
         expect((east - west) / (north - south)).toBeCloseTo(240 / 140);
     });
 
-    it("opens on the whole world once the map is wide enough to draw it", () => {
+    it("opens on the whole world, centered on the United States, once the map is wide enough to draw it", () => {
         const view = default_points_view(2048, 1200);
-        expect(view.longitude_range).toEqual([-170, 190]);
+        expect(view.longitude_range).toEqual([-278, 82]);
         expect(view.latitude_range).toEqual([-90, 90]);
     });
 
-    it("pulls a window that would run off the end of the world back inside it", () => {
-        // A `geo` subplot does not repeat the world to either side, so a
-        // US-centered window this wide would leave empty paper to the west.
-        const view = default_points_view(800, 600);
-        expect(view.longitude_range[0]).toBeCloseTo(-170);
-        expect(view.longitude_range[1] - view.longitude_range[0]).toBeCloseTo(360 * (800 / 1024));
+    it("stays centered on the United States at a width between the two", () => {
+        const [west, east] = default_points_view(800, 600).longitude_range;
+        expect((west + east) / 2).toBeCloseTo(-98);
+        expect(east - west).toBeCloseTo(360 * (800 / 1024));
     });
 });
 
