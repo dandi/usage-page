@@ -36,7 +36,7 @@ jobs:
               run: npx playwright install chromium --with-deps
 
             - name: Check the live site
-              run: npx playwright test --config configs/playwright.live.config.js
+              run: npm run test:live
 
             - name: Upload the report
               if: failure()

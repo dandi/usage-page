@@ -5,6 +5,8 @@ on:
         - cron: "0 9 * * 1"
     workflow_dispatch:
 
+# A step that logs through `tee` names its shell, since GitHub sets `pipefail`
+# only for a named one; without it, a build or a suite that fails would pass.
 jobs:
     build:
         name: Build
@@ -28,9 +30,7 @@ jobs:
 
             - name: Build
               shell: bash
-              run: |
-                  set -o pipefail
-                  npm run build 2>&1 | tee build.log
+              run: npm run build 2>&1 | tee build.log
 
             - name: Check for build warnings
               id: check-warnings
@@ -65,9 +65,7 @@ jobs:
 
             - name: Run unit tests
               shell: bash
-              run: |
-                  set -o pipefail
-                  npm test 2>&1 | tee unit-test.log
+              run: npm test 2>&1 | tee unit-test.log
 
             - name: Check for warnings
               id: check-warnings
@@ -105,9 +103,7 @@ jobs:
 
             - name: Run integration tests
               shell: bash
-              run: |
-                  set -o pipefail
-                  npm run test:e2e 2>&1 | tee e2e-test.log
+              run: npm run test:e2e 2>&1 | tee e2e-test.log
 
             - name: Check for warnings
               id: check-warnings

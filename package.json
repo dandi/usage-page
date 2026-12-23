@@ -17,6 +17,7 @@
     "test:e2e": "playwright test --config configs/playwright.config.js",
     "test:chromatic": "playwright test --config configs/playwright.chromatic.config.js",
     "test:visual": "playwright test --config configs/playwright.visual.config.js",
+    "test:live": "playwright test --config configs/playwright.live.config.js",
     "test:e2e:coverage": "PW_COVERAGE=1 playwright test --config configs/playwright.config.js",
     "coverage:integration": "node scripts/build-integration-coverage.mjs",
     "build:region-info": "node scripts/build-region-info.mjs",
