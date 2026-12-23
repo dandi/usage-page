@@ -991,10 +991,11 @@ function resize_plots() {
 const REGION_COORDINATES_PROMISE: Promise<void> = fetch_with_retry(REGION_CODES_TO_LATITUDE_LONGITUDE_URL)
     .then((response) => response.text())
     .then((data) => {
-        // An empty document parses to nothing at all; the lookup stays an object
-        // either way, so that reading a region from it is always safe.
+        // An empty document throws, and one that says nothing parses to null; the
+        // lookup stays an object either way, so that reading a region from it is
+        // always safe.
         REGION_CODES_TO_LATITUDE_LONGITUDE =
-            (loadYaml(data) as Record<string, { latitude: number; longitude: number }> | null | undefined) ?? {};
+            (loadYaml(data) as Record<string, { latitude: number; longitude: number }> | null) ?? {};
     })
     .catch((error) => {
         console.error("Error loading YAML file:", error);

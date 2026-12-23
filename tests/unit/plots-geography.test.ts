@@ -619,6 +619,7 @@ describe("usage by region, as points", () => {
     it.each([
         ["that cannot be fetched", not_found],
         ["that name no region", "{}\n"],
+        ["that say nothing", "---\n"],
         ["that are an empty document", ""],
     ])("reports coordinates %s in place of the map", async (_what, body) => {
         serve("/content/region_codes_to_coordinates.yaml", body);
