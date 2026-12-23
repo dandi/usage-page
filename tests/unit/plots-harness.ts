@@ -220,7 +220,7 @@ export interface PageOptions {
     url?: string;
     /** A theme stored from an earlier visit. */
     theme?: "dark" | "light";
-    /** The browser's own preference, offered through matchMedia; absent by default, as in jsdom. */
+    /** The browser's own preference, offered through matchMedia, which is taken away by default. */
     prefers_dark?: boolean;
     /** Markup to load instead of the body of index.html. */
     body?: string;
@@ -383,7 +383,8 @@ export async function load_page({ url = "/", theme, prefers_dark, body = BODY_HT
     window.history.replaceState({}, "", url);
     localStorage.clear();
     if (theme) localStorage.setItem("theme", theme);
-    if (prefers_dark !== undefined) install_media_query(prefers_dark);
+    if (prefers_dark === undefined) vi.stubGlobal("matchMedia", undefined);
+    else install_media_query(prefers_dark);
     document.documentElement.classList.add("preload");
     document.documentElement.removeAttribute("data-theme");
     document.body.innerHTML = body;
