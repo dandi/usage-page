@@ -240,8 +240,7 @@ describe("usage by region, as countries", () => {
             },
             center: { lat: 20, lon: -98 },
         });
-        expect(layout.map.minzoom).toBeCloseTo(layout.map.zoom - 0.15);
-        expect(fake_map().setMinZoom).toHaveBeenCalledWith(layout.map.minzoom);
+        expect(fake_map().setMinZoom).toHaveBeenCalledWith(expect.closeTo(layout.map.zoom - 0.15));
     });
 
     it("draws over a basemap shipped with the page, which sends nothing about the visitor anywhere", async () => {

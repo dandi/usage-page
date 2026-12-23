@@ -1,0 +1,35 @@
+name: Set up
+description: Set up Node.js and install the locked dependencies, and Chromium for Playwright where asked to
+
+# Loaded from the job's own checkout, so only for a job that checks out the
+# commit its workflow file came from.  Five jobs keep steps of their own:
+# - The two that build for Chromatic check out a pull request's own commit,
+#   which on a fork may be older than this file.
+# - The three that publish to Chromatic hold its tokens, and install without
+#   running any package's scripts.
+
+inputs:
+    node-version:
+        description: The version of Node.js, in the form actions/setup-node takes
+        default: lts/*
+    chromium:
+        description: Whether to install Chromium as well
+        default: "false"
+
+runs:
+    using: composite
+    steps:
+        - name: Set up Node.js
+          uses: actions/setup-node@v7
+          with:
+              node-version: ${{ inputs.node-version }}
+              cache: npm
+
+        - name: Install dependencies
+          shell: bash
+          run: npm ci
+
+        - name: Install Playwright browsers
+          if: inputs.chromium == 'true'
+          shell: bash
+          run: npx playwright install chromium --with-deps

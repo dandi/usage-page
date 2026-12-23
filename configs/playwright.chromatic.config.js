@@ -1,31 +1,9 @@
-import { defineConfig, devices } from "@playwright/test";
+import { local_suite } from "./playwright.base.js";
 
-export default defineConfig({
-    testDir: "../tests/chromatic",
-    fullyParallel: true,
-    forbidOnly: !!process.env.CI,
-    retries: process.env.CI ? 2 : 0,
-    workers: process.env.CI ? 1 : undefined,
-    reporter: [["html", { outputFolder: "../playwright-report-chromatic", open: "never" }]],
-    use: {
-        baseURL: "http://localhost:5173",
-        trace: "on-first-retry",
-        launchOptions: {
-            args: ["--disable-gpu"],
-        },
-    },
-    // One project only: the viewports each snapshot is taken at are set per
-    // test rather than per project, since Chromatic keys an archive by the
-    // test's title alone.  See tests/chromatic/visual.test.js.
-    projects: [
-        {
-            name: "chromium",
-            use: { ...devices["Desktop Chrome"] },
-        },
-    ],
-    webServer: {
-        command: "npm run dev",
-        url: "http://localhost:5173",
-        reuseExistingServer: !process.env.CI,
-    },
-});
+/**
+ * The suite whose snapshots go to Chromatic.  It stays with the one project it
+ * is given: the viewports each snapshot is taken at are set per test rather
+ * than per project, since Chromatic keys an archive by the test's title alone.
+ * See tests/chromatic/visual.test.js.
+ */
+export default local_suite("../tests/chromatic", "../playwright-report-chromatic");

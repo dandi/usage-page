@@ -22,7 +22,7 @@ Scope: every tracked file of `dandi/usage-page` at `5390450` except the data fil
 
 No changes have been applied: the pull request that carries this report adds the report and its changelog entry, and nothing else.
 
-Since then, groups 1 to 3 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their seventeen findings are marked `APPLIED`. Group 4 followed in [dandi/usage-page#321](https://github.com/dandi/usage-page/pull/321); of [DUP-5](#dup-5), the daily branch still waits on [NV-11](#nv-11). Group 5 followed in [dandi/usage-page#323](https://github.com/dandi/usage-page/pull/323), less step 3 of [ARC-3](#arc-3), which was not scheduled, and the Plotly declarations in step 3 of [CL-5](#cl-5). Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
+Since then, groups 1 to 3 of the [recommended order](#recommended-order-of-changes) were applied in [dandi/usage-page#314](https://github.com/dandi/usage-page/pull/314); the headings of their seventeen findings are marked `APPLIED`. Group 4 followed in [dandi/usage-page#321](https://github.com/dandi/usage-page/pull/321); of [DUP-5](#dup-5), the daily branch still waits on [NV-11](#nv-11). Group 5 followed in [dandi/usage-page#323](https://github.com/dandi/usage-page/pull/323), less step 3 of [ARC-3](#arc-3), which was not scheduled, and the Plotly declarations in step 3 of [CL-5](#cl-5). Group 6 followed in [dandi/usage-page#326](https://github.com/dandi/usage-page/pull/326); of [DUP-9](#dup-9), the two jobs that build for Chromatic keep their own set-up steps, since they check out a pull request's own commit, which on a fork may be older than a shared action, and the mail is a called workflow with its sender as it was, so [NV-1](#nv-1) still stands. Locations in the report refer to the reviewed commit. For [CL-8](#cl-8), the headings under "Upcoming" became level 3, matching "v1.3.7", so its verification command counts none at level 4.
 
 ## Contents
 
@@ -350,7 +350,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DC-5 — `minzoom` in the map's layout is not something Plotly reads <a id="dc-5"></a>
+#### DC-5 — `minzoom` in the map's layout is not something Plotly reads — `APPLIED` <a id="dc-5"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/plots.ts, 1 line, and 2 test lines that read it</summary>
@@ -474,7 +474,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-8 — Three Playwright configurations differ in two values <a id="dup-8"></a>
+#### DUP-8 — Three Playwright configurations differ in two values — `APPLIED` <a id="dup-8"></a>
 
 <details>
 <summary>High confidence it's safe; configs/, 3 files</summary>
@@ -487,7 +487,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-9 — Workflow steps are copied between files <a id="dup-9"></a>
+#### DUP-9 — Workflow steps are copied between files — `PARTLY APPLIED` <a id="dup-9"></a>
 
 <details>
 <summary>Medium confidence it's safe; .github/workflows/, 9 files</summary>
@@ -500,7 +500,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### DUP-10 — Two blocks of table styles, drifted apart <a id="dup-10"></a>
+#### DUP-10 — Two blocks of table styles, drifted apart — `APPLIED` <a id="dup-10"></a>
 
 <details>
 <summary>Medium confidence it's safe; src/styles.css:660-728 and :1007-1071</summary>
@@ -693,7 +693,7 @@ None: this is the first review of this repository.
 
 </details>
 
-#### CL-7 — Small leftovers in the workflows, the configurations and the helpers <a id="cl-7"></a>
+#### CL-7 — Small leftovers in the workflows, the configurations and the helpers — `APPLIED` <a id="cl-7"></a>
 
 <details>
 <summary>High confidence it's safe; 5 files</summary>

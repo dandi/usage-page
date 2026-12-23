@@ -35,6 +35,7 @@ import {
 } from "./utils.js";
 import {
     PLOTLY_DEFAULT_MARGIN_PX,
+    type PixelBox,
     type TableColumn,
     element_by_id,
     make_cumulative,
@@ -2473,7 +2474,6 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
             style: world_basemap_style(theme),
             center: default_view.center,
             zoom: default_view.zoom,
-            minzoom: default_view.min_zoom,
         };
 
         // Returned so that a draw that fails, or anything thrown while wiring
@@ -2600,7 +2600,7 @@ function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<s
  * margins Plotly leaves around it — the colorbar's column among them, which a
  * label has no business being drawn over.
  */
-function drawn_map_bounds(plot_element: HTMLElement): { left: number; top: number; width: number; height: number } {
+function drawn_map_bounds(plot_element: HTMLElement): PixelBox {
     const canvas = plot_element.querySelector(".maplibregl-canvas");
     const box = (canvas ?? plot_element).getBoundingClientRect();
     return { left: box.left, top: box.top, width: box.width, height: box.height };
