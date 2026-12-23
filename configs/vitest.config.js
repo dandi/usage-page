@@ -13,7 +13,6 @@ export default defineConfig({
             provider: "v8",
             reporter: ["text", "lcov"],
             include: ["src/**/*.{js,ts}"],
-            exclude: ["src/scripts/**"],
         },
     },
 });

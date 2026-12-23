@@ -16,7 +16,6 @@ coverage:
         patch: off
 
 ignore:
-    - "src/scripts/**"
     - "configs/**"
     - "dist/**"
     - "storybook-static/**"

@@ -16,7 +16,7 @@ A fork for a different archive also has to change:
   `DANDISET_ID_TO_TOTAL_SIZE_URL`) and of the archive's landing pages
   (`DANDI_ARCHIVE_DANDISET_URL`);
 - in `src/index.html`, the links to the source data repository;
-- in `src/scripts/build-region-info.mjs`, `COORDINATES_URL`.
+- in `scripts/build-region-info.mjs`, `COORDINATES_URL`.
 
 ## Running the page locally
 

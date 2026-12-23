@@ -23,7 +23,7 @@
 //
 // Run it after the boundaries or the upstream region codes change:
 //
-//     node src/scripts/build-region-info.mjs
+//     node scripts/build-region-info.mjs
 //
 // It reads the coordinates over the network (pass a local path as the first
 // argument to use a copy instead) and rewrites the config in place, reporting
@@ -43,12 +43,12 @@ import { iso31661 } from "iso-3166";
 const COORDINATES_URL =
     "https://raw.githubusercontent.com/dandi/access-summaries/main/content/region_codes_to_coordinates.yaml";
 
-const CONFIGS_DIR = new URL("../configs/", import.meta.url);
+const CONFIGS_DIR = new URL("../src/configs/", import.meta.url);
 const TOPOJSON_PATH = new URL("gadm_admin1_simplified.topojson", CONFIGS_DIR);
 const OUTPUT_PATH = new URL("region_info.json", CONFIGS_DIR);
 
 const CLDR_SUBDIVISIONS_PATH = new URL(
-    "../../node_modules/cldr-subdivisions-full/subdivisions/en/en.json",
+    "../node_modules/cldr-subdivisions-full/subdivisions/en/en.json",
     import.meta.url
 );
 // Kosovo has no ISO 3166-1 entry, but the summaries report it under the

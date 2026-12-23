@@ -5,7 +5,7 @@
 // Neither the choropleth nor the tables can use those as they stand — one needs
 // a GADM boundary and the other needs something a reader recognizes — so both
 // go through `parse_region_key`, which resolves a key against the table built
-// by `src/scripts/build-region-info.mjs`.
+// by `scripts/build-region-info.mjs`.
 //
 // Three other kinds of key share the column and are passed through as they are:
 // the cloud regions of `AWS/us-east-1` and `GCP/us-central1`, which are data
