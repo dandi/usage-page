@@ -496,7 +496,8 @@ input[type="number"]:focus {
     max-width: 100%;
 }
 
-.plot-table h3 {
+.plot-table h3,
+.tables-row h3 {
     font-weight: 300;
     font-size: 1.1em;
     color: var(--color-text-secondary);
@@ -643,25 +644,45 @@ input[type="number"]:focus {
     display: none;
 }
 
-.plot-table table {
+/* ── Sortable tables ──
+   render_sortable_table() draws them all, in one of two places: beside the
+   plot a table stands in for (.plot-table), or in the geographic section
+   (.tables-row).  Each rule the two share is followed by what differs. */
+.plot-table table,
+.tables-row table {
     width: 100%;
     border-collapse: collapse;
+}
+
+.plot-table table {
     font-size: 0.9em;
 }
 
-.plot-table th {
+.tables-row table {
+    font-size: 0.85em;
+}
+
+.plot-table th,
+.tables-row th {
     text-align: center;
     font-weight: 600;
     color: var(--color-text-secondary);
     border-bottom: 2px solid var(--color-border);
-    padding: 6px 6px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.plot-table th {
+    padding: 6px;
     position: sticky;
     top: 0;
     background: var(--color-surface);
     z-index: 1;
-    cursor: pointer;
-    user-select: none;
-    white-space: nowrap;
+}
+
+.tables-row th {
+    padding: 6px 12px;
 }
 
 .th-sorted {
@@ -679,11 +700,19 @@ input[type="number"]:focus {
     opacity: 1;
 }
 
-.plot-table td {
-    padding: 5px 6px;
+.plot-table td,
+.tables-row td {
     border-bottom: 1px solid var(--color-border);
     color: var(--color-text);
     text-align: center;
+}
+
+.plot-table td {
+    padding: 5px 6px;
+}
+
+.tables-row td {
+    padding: 5px 12px;
 }
 
 .plot-table td:not(:last-child) {
@@ -702,14 +731,18 @@ input[type="number"]:focus {
     text-decoration: underline;
 }
 
+.plot-table th:last-child,
 .plot-table td:last-child,
-.plot-table th:last-child {
-    text-align: center;
+.tables-row td:last-child {
     font-variant-numeric: tabular-nums;
+}
+
+.plot-table td:last-child {
     white-space: nowrap;
 }
 
-.plot-table tr:hover td {
+.plot-table tr:hover td,
+.tables-row tr:hover td {
     background: var(--color-accent-subtle);
 }
 
@@ -990,70 +1023,10 @@ input[type="number"]:focus {
     flex-wrap: wrap;
 }
 
-#top_regions_table,
-#aws_histogram,
-#gcp_histogram {
+.tables-row > div {
     flex: 1;
     min-width: 300px;
     max-width: 500px;
-}
-
-#top_regions_table h3,
-#aws_histogram h3,
-#gcp_histogram h3 {
-    font-weight: 300;
-    font-size: 1.1em;
-    color: var(--color-text-secondary);
-    margin: 0;
-}
-
-#top_regions_table table,
-#aws_histogram table,
-#gcp_histogram table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.85em;
-}
-
-#top_regions_table th,
-#aws_histogram th,
-#gcp_histogram th {
-    text-align: center;
-    font-weight: 600;
-    color: var(--color-text-secondary);
-    border-bottom: 2px solid var(--color-border);
-    padding: 6px 12px;
-    cursor: pointer;
-    user-select: none;
-    white-space: nowrap;
-}
-
-#top_regions_table th:last-child,
-#aws_histogram th:last-child,
-#gcp_histogram th:last-child {
-    text-align: center;
-}
-
-#top_regions_table td,
-#aws_histogram td,
-#gcp_histogram td {
-    padding: 5px 12px;
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-text);
-    text-align: center;
-}
-
-#top_regions_table td:last-child,
-#aws_histogram td:last-child,
-#gcp_histogram td:last-child {
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-}
-
-#top_regions_table tr:hover td,
-#aws_histogram tr:hover td,
-#gcp_histogram tr:hover td {
-    background: var(--color-accent-subtle);
 }
 
 /* Below the width at which the widest control bar can lay out on one row, a
