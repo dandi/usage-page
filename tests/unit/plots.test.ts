@@ -28,6 +28,7 @@ import {
     totals,
     url_params,
 } from "./plots-harness.js";
+import { peak_plotted_value } from "../../src/plot-builders.js";
 import { ALL_DANDISET_TOTALS } from "../fixtures/mock-data.js";
 
 // The stub is taken from the global the harness keeps it in (see PLOTLY_STUB_GLOBAL)
@@ -640,10 +641,31 @@ describe("usage over time", () => {
         await load_page();
         change("prefix", "binary");
         await settle();
-        expect(last_plot("over_time_plot").layout.title.text).toBe("MiB per day");
+        const { data, layout } = last_plot("over_time_plot");
+        expect(layout.title.text).toBe("MiB per day");
+        expect(layout.yaxis.ticksuffix).toBe("MiB");
+        expect(data[0].y[0]).toBe(100e6 / 1024 ** 2);
+        expect(data[0].text[0]).toContain("Bytes: 95.37 MiB");
         expect(totals()[0]).toEqual(["Transferred", "13.64 TiB"]);
         expect(table_rows("over_time_table")[0][1]).toBe("286.1 MiB");
         expect(url_params().get("prefix")).toBe("binary");
+    });
+
+    it.each([
+        ["over_time_plot", ""],
+        ["over_time_plot", "&group_by=dandisets"],
+        ["over_time_plot", "&group_by=asset_type"],
+        ["histogram_plot", "&hist_metric=bytes"],
+        ["histogram_plot", "&dandiset=000001"],
+    ])("counts the y-axis in the binary unit the title names: %s %s", async (plot_id, setting) => {
+        await load_page({ url: `/?prefix=binary${setting}` });
+        const { data, layout } = last_plot(plot_id);
+        expect(layout.yaxis.ticksuffix).toMatch(/^[KMGT]iB$/);
+        expect(layout.title.text.split(" ")[0]).toBe(layout.yaxis.ticksuffix);
+        // That unit is the one the tallest bar or stack takes at least one of
+        const peak = peak_plotted_value(data, true);
+        expect(peak).toBeGreaterThanOrEqual(1);
+        expect(peak).toBeLessThan(1024);
     });
 
     it("switches between the plot and its table, hiding the plot-only controls with the plot", async () => {
