@@ -30,5 +30,7 @@ jobs:
                   password: ${{ secrets.MAIL_PASSWORD }}
                   subject: ${{ inputs.subject }}
                   to: cody.c.baker.phd@gmail.com
-                  from: usage-page
+                  # Has to hold an address: the action refuses a bare name, and
+                  # refused every one of these mails from May to December 2026.
+                  from: usage-page <${{ secrets.MAIL_USERNAME }}>
                   body: ${{ inputs.body }}
