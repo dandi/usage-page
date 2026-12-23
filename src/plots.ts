@@ -18,12 +18,18 @@ import {
     format_metric_value,
     metric_unit_label,
     histogram_plot_title,
+    parse_usage_tsv,
+    days_between,
+    DECIMAL_BYTE_UNITS,
+    type UsageRow,
 } from "./utils.js";
 import {
     PLOTLY_DEFAULT_MARGIN_PX,
     type TableColumn,
     make_cumulative,
     fetchWithRetry,
+    fetch_text,
+    fetch_json,
     apply_view_mode,
     apply_geo_view_mode,
     default_choropleth_view,
@@ -547,6 +553,10 @@ function hover_metric_lines(plotted_metric: string, values: Record<string, numbe
         .join("");
 }
 
+// The byte units an axis or a legend on a log scale is marked with, KB to PB,
+// each with the power of ten it stands for.
+const BYTE_TICKS = DECIMAL_BYTE_UNITS.slice(1, 6).map((unit, i) => ({ unit, exponent: 3 * (i + 1) }));
+
 /**
  * Builds the y-axis options for a plot drawn in `metric`: byte plots get a "B"
  * tick suffix and named decade ticks on a log scale, every other metric is a
@@ -558,8 +568,8 @@ function build_metric_yaxis(metric: string, tickformat = "~s"): Partial<Plotly.L
         type: USE_LOG_SCALE ? "log" : "linear",
         tickformat: USE_LOG_SCALE ? "" : tickformat,
         ticksuffix: USE_LOG_SCALE || !is_bytes ? "" : "B",
-        tickvals: USE_LOG_SCALE && is_bytes ? [1000, 1000000, 1000000000, 1000000000000, 1000000000000000] : undefined,
-        ticktext: USE_LOG_SCALE && is_bytes ? ["KB", "MB", "GB", "TB", "PB"] : undefined,
+        tickvals: USE_LOG_SCALE && is_bytes ? BYTE_TICKS.map(({ exponent }) => 10 ** exponent) : undefined,
+        ticktext: USE_LOG_SCALE && is_bytes ? BYTE_TICKS.map(({ unit }) => unit) : undefined,
     } as Partial<Plotly.LayoutAxis>;
 }
 
@@ -1488,10 +1498,7 @@ function build_over_time_layout(dates: string[], peak_value: number): Partial<Pl
             // Extend to end of last week (Sunday)
             const end_date = new Date(max_date);
             end_date.setUTCDate(end_date.getUTCDate() + 6);
-            const all_days: string[] = [];
-            for (let d = new Date(min_date); d <= end_date; d.setUTCDate(d.getUTCDate() + 1)) {
-                all_days.push(d.toISOString().slice(0, 10));
-            }
+            const all_days = days_between(min_date, end_date);
             xaxis.rangebreaks = [{ values: all_days.filter(d => !week_set.has(d)) }];
         } else if (TIME_AGGREGATION === "monthly") {
             // dates are "YYYY-MM" (month bin keys); map to "YYYY-MM-01" for Date operations
@@ -1503,16 +1510,40 @@ function build_over_time_layout(dates: string[], peak_value: number): Partial<Pl
             const end_date = new Date(max_date);
             end_date.setUTCMonth(end_date.getUTCMonth() + 1);
             end_date.setUTCDate(0);
-            const all_days: string[] = [];
-            for (let d = new Date(min_date); d <= end_date; d.setUTCDate(d.getUTCDate() + 1)) {
-                all_days.push(d.toISOString().slice(0, 10));
-            }
+            const all_days = days_between(min_date, end_date);
             xaxis.rangebreaks = [{ values: all_days.filter(d => !month_starts.has(d)) }];
         }
     }
 
     return layout;
 }
+
+// The gray of the series holding what the named ones of a grouping leave over.
+const REMAINDER_COLOR = "rgba(150,150,150,0.7)";
+
+/**
+ * How one series of a grouped over-time plot is drawn: as bars, or as lines
+ * that are either stacked or each filled down to zero with `fill_color`.
+ */
+function grouped_trace_style(color: string, fill_color: string) {
+    if (!USE_OT_LINE_PLOT) return { type: "bar", marker: { color } };
+    return {
+        type: "scatter", mode: "lines", line: { color },
+        ...(USE_STACKED ? { stackgroup: "one" } : { fill: "tozeroy", fillcolor: fill_color }),
+    };
+}
+
+/** How the only series of a plot is drawn, in the theme's accent color. */
+function single_trace_style(line_plot: boolean) {
+    const color = getTheme().accent;
+    return line_plot
+        ? { type: "scatter", mode: "lines", line: { color }, fill: "tozeroy", fillcolor: color_with_alpha(color, 0.2) }
+        : { type: "bar", marker: { color } };
+}
+
+// How a failed request is worded in the console.
+const http_failure = (response: Response) => `HTTP ${response.status}`;
+const tsv_failure = (response: Response) => `Failed to fetch TSV file: ${response.statusText}`;
 
 const count_format = (n: number) => n.toLocaleString();
 
@@ -1538,13 +1569,8 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
         const tsv_url = `${BASE_TSV_URL}/${dandiset_id}/by_asset_type_per_week.tsv`;
         const archive_tsv_url = `${BASE_TSV_URL}/${dandiset_id}/by_day.tsv`;
 
-        const asset_type_promise = fetch(tsv_url)
-            .then((r) => {
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                return r.text();
-            });
-        const archive_promise = fetch(archive_tsv_url)
-            .then((r) => r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`)))
+        const asset_type_promise = fetch_text(tsv_url, http_failure);
+        const archive_promise = fetch_text(archive_tsv_url, http_failure)
             .then((text) => parse_by_day_tsv(text))
             .catch(() => null);
 
@@ -1569,14 +1595,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     const color = DANDISET_BAR_COLORS[i % DANDISET_BAR_COLORS.length];
                     all_dates_for_layout.push(...agg.dates);
                     return {
-                        ...(USE_OT_LINE_PLOT
-                            ? {
-                                type: "scatter", mode: "lines", line: { color },
-                                ...(USE_STACKED
-                                    ? { stackgroup: "one" }
-                                    : { fill: "tozeroy", fillcolor: color_with_alpha(color, 0.2) }),
-                            }
-                            : { type: "bar", marker: { color } }),
+                        ...grouped_trace_style(color, color_with_alpha(color, 0.2)),
                         name: type,
                         x: agg.dates,
                         y: plot_data,
@@ -1605,14 +1624,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                         const other_y = USE_CUMULATIVE ? make_cumulative(agg_other.bytes_sent) : agg_other.bytes_sent;
                         const other_human_readable = other_y.map((b) => format_bytes(b));
                         plot_info.push({
-                            ...(USE_OT_LINE_PLOT
-                                ? {
-                                    type: "scatter", mode: "lines", line: { color: "rgba(150,150,150,0.7)" },
-                                    ...(USE_STACKED
-                                        ? { stackgroup: "one" }
-                                        : { fill: "tozeroy", fillcolor: "rgba(150,150,150,0.15)" }),
-                                }
-                                : { type: "bar", marker: { color: "rgba(150,150,150,0.7)" } }),
+                            ...grouped_trace_style(REMAINDER_COLOR, color_with_alpha(REMAINDER_COLOR, 0.15)),
                             name: "Undetermined file types",
                             x: agg_other.dates,
                             y: other_y,
@@ -1701,11 +1713,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
         };
 
         const per_series_promises = top_dandiset_ids.map((id) =>
-            fetch(`${BASE_TSV_URL}/${id}/by_day.tsv`)
-                .then((r) => {
-                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                    return r.text();
-                })
+            fetch_text(`${BASE_TSV_URL}/${id}/by_day.tsv`, http_failure)
                 .then((text) => {
                     const { dates: raw_dates, bytes: raw_bytes, requests: raw_requests, downloads: raw_downloads, views: raw_views } = parse_by_day_tsv(text);
                     const agg = aggregate_by_timebin(raw_dates, raw_bytes, TIME_AGGREGATION);
@@ -1722,8 +1730,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
         // Also fetch the archive's by_day.tsv for the table view
         const archive_tsv_url = `${BASE_TSV_URL}/archive/by_day.tsv`;
-        const archive_promise = fetch(archive_tsv_url)
-            .then((r) => r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`)))
+        const archive_promise = fetch_text(archive_tsv_url, http_failure)
             .then((text) => parse_by_day_tsv(text))
             .catch(() => null);
 
@@ -1775,14 +1782,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     };
                     const plot_data = display_metrics[OVER_TIME_METRIC] ?? display_metrics.bytes;
                     return {
-                        ...(USE_OT_LINE_PLOT
-                            ? {
-                                type: "scatter", mode: "lines", line: { color },
-                                ...(USE_STACKED
-                                    ? { stackgroup: "one" }
-                                    : { fill: "tozeroy", fillcolor: color_with_alpha(color, 0.2) }),
-                            }
-                            : { type: "bar", marker: { color } }),
+                        ...grouped_trace_style(color, color_with_alpha(color, 0.2)),
                         name: `DANDI:${series.id}`,
                         x: global_bins,
                         y: plot_data,
@@ -1825,14 +1825,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
                     });
                     const other_y = display_other_metrics[OVER_TIME_METRIC] ?? display_other_metrics.bytes;
                     plot_info.push({
-                        ...(USE_OT_LINE_PLOT
-                            ? {
-                                type: "scatter", mode: "lines", line: { color: "rgba(150,150,150,0.7)" },
-                                ...(USE_STACKED
-                                    ? { stackgroup: "one" }
-                                    : { fill: "tozeroy", fillcolor: "rgba(150,150,150,0.15)" }),
-                            }
-                            : { type: "bar", marker: { color: "rgba(150,150,150,0.7)" } }),
+                        ...grouped_trace_style(REMAINDER_COLOR, color_with_alpha(REMAINDER_COLOR, 0.15)),
                         name: "Other",
                         x: global_bins,
                         y: other_y,
@@ -1893,13 +1886,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
     // ── Default single-series mode ────────────────────────────────────────────
     const by_day_summary_tsv_url = `${BASE_TSV_URL}/${dandiset_id}/by_day.tsv`;
 
-    return fetch(by_day_summary_tsv_url)
-        .then((response) => {
-            if (!response.ok) {
-                throw new Error(`Failed to fetch TSV file: ${response.statusText}`);
-            }
-            return response.text();
-        })
+    return fetch_text(by_day_summary_tsv_url, tsv_failure)
         .then((text) => {
             const { dates: raw_dates, bytes: raw_bytes, requests: raw_requests, downloads: raw_downloads, views: raw_views } = parse_by_day_tsv(text);
 
@@ -1936,9 +1923,7 @@ function load_over_time_plot(dandiset_id: string): Promise<void> {
 
             const plot_info = [
                 {
-                    ...(USE_OT_LINE_PLOT
-                        ? { type: "scatter", mode: "lines", line: { color: getTheme().accent }, fill: "tozeroy", fillcolor: color_with_alpha(getTheme().accent, 0.2) }
-                        : { type: "bar", marker: { color: getTheme().accent } }),
+                    ...single_trace_style(USE_OT_LINE_PLOT),
                     x: dates,
                     y: plot_data,
                     text: dates.map((date, index) =>
@@ -2032,13 +2017,7 @@ function load_histogram(dandiset_id: string): Promise<void> {
 function load_dandiset_histogram(): Promise<void> {
     const plot_element_id = "histogram_plot";
 
-    return fetch(ALL_DANDISET_TOTALS_URL)
-    .then((response) => {
-        if (!response.ok) {
-            throw new Error(`Failed to fetch JSON file: ${response.statusText}`);
-        }
-        return response.json();
-    })
+    return fetch_json(ALL_DANDISET_TOTALS_URL, (response) => `Failed to fetch JSON file: ${response.statusText}`)
     .then((data) => {
         // Sort by bytes descending
         const combined = Object.keys(data)
@@ -2090,9 +2069,7 @@ function load_dandiset_histogram(): Promise<void> {
 
         const plot_data = [
             {
-                ...(USE_HIST_LINE_PLOT
-                    ? { type: "scatter", mode: "lines", line: { color: getTheme().accent }, fill: "tozeroy", fillcolor: color_with_alpha(getTheme().accent, 0.2) }
-                    : { type: "bar", marker: { color: getTheme().accent } }),
+                ...single_trace_style(USE_HIST_LINE_PLOT),
                 x: sorted_dandiset_ids,
                 y: plot_combined.map(item => item[HISTOGRAM_METRIC as keyof typeof item] as number),
                 text: plot_combined.map((item) =>
@@ -2178,33 +2155,17 @@ function load_dandiset_histogram(): Promise<void> {
 function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<void> {
     const plot_element_id = "histogram_plot";
 
-    return fetch(by_asset_summary_tsv_url)
-        .then((response) => {
-            if (!response.ok) {
-                throw new Error(`Failed to fetch TSV file: ${response.statusText}`);
-            }
-            return response.text();
-        })
+    return fetch_text(by_asset_summary_tsv_url, tsv_failure)
         .then((text) => {
-            const rows = text.split("\n").filter((row) => row.trim() !== "");
-            if (rows.length < 2) {
+            const rows = parse_usage_tsv(text);
+            if (rows.length === 0) {
                 throw new Error("TSV file does not contain enough data.");
             }
 
-            const data = rows.slice(1).map((row) => row.split("\t"));
-
-            const asset_names = data.map((row) => {
-                const suffix = row[0].split(".").at(-1);
-                const filename = suffix === "nwb" ? row[0].split("/").at(-1) : row[0];
-
-                return filename;
+            const combined = rows.map(({ key, ...usage }) => {
+                const suffix = key.split(".").at(-1);
+                return { name: suffix === "nwb" ? key.split("/").at(-1) : key, ...usage };
             });
-            const bytes_sent = data.map((row) => parseInt(row[1], 10));
-            const requests = data.map((row) => parseInt(row[2] || "0", 10));
-            const downloads = data.map((row) => parseInt(row[3] || "0", 10));
-            const views = data.map((row) => parseInt(row[4] || "0", 10));
-
-            const combined = asset_names.map((name, idx) => ({ name, bytes: bytes_sent[idx], requests: requests[idx], downloads: downloads[idx], views: views[idx] }));
 
             // Rank the bars by the metric being plotted, so the tallest leads.
             const plot_combined = [...combined].sort(
@@ -2215,9 +2176,7 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
             // Use sorted arrays in the plot
             const plot_data = [
                 {
-                    ...(USE_HIST_LINE_PLOT
-                        ? { type: "scatter", mode: "lines", line: { color: getTheme().accent }, fill: "tozeroy", fillcolor: color_with_alpha(getTheme().accent, 0.2) }
-                        : { type: "bar", marker: { color: getTheme().accent } }),
+                    ...single_trace_style(USE_HIST_LINE_PLOT),
                     x: plot_combined.map(item => item.name),
                     y: plot_combined.map(item => item[HISTOGRAM_METRIC as keyof typeof item] as number),
                     text: plot_combined.map((item) =>
@@ -2268,6 +2227,25 @@ function load_per_asset_histogram(by_asset_summary_tsv_url: string): Promise<voi
         });
 }
 
+// The requests for a by_region.tsv that have yet to settle, by URL.
+const USAGE_BY_REGION_IN_FLIGHT = new Map<string, Promise<readonly UsageRow[]>>();
+
+/**
+ * Loads the rows of a `by_region.tsv`.  Both cloud tables, the regions table
+ * and the map are drawn from the same one, so while a request for it is under
+ * way they all share that request; the next redraw makes a new one.
+ */
+function load_usage_by_region(url: string): Promise<readonly UsageRow[]> {
+    const in_flight = USAGE_BY_REGION_IN_FLIGHT.get(url);
+    if (in_flight) return in_flight;
+
+    const request = fetch_text(url, tsv_failure).then(parse_usage_tsv);
+    USAGE_BY_REGION_IN_FLIGHT.set(url, request);
+    const forget = () => { USAGE_BY_REGION_IN_FLIGHT.delete(url); };
+    request.then(forget, forget);
+    return request;
+}
+
 // Function to fetch and render one cloud provider's regions as a table
 function load_cloud_histogram(dandiset_id: string, provider: "AWS" | "GCP", element_id: string): Promise<void> {
     const element = document.getElementById(element_id);
@@ -2275,33 +2253,11 @@ function load_cloud_histogram(dandiset_id: string, provider: "AWS" | "GCP", elem
 
     const by_region_summary_tsv_url = `${BASE_TSV_URL}/${dandiset_id}/by_region.tsv`;
 
-    return fetch(by_region_summary_tsv_url)
-        .then((response) => {
-            if (!response.ok) {
-                throw new Error(`Failed to fetch TSV file: ${response.statusText}`);
-            }
-            return response.text();
-        })
-        .then((text) => {
-            const rows = text.split("\n").filter((row) => row.trim() !== "");
-            if (rows.length < 2) {
-                element.innerHTML = "";
-                return;
-            }
-
-            const data = rows.slice(1).map((row) => row.split("\t"));
-            const subregion_data: Array<{ name: string; bytes: number; requests: number; downloads: number; views: number }> = [];
-
-            data.forEach((row) => {
-                const region = row[0];
-                if (!region.startsWith(`${provider}/`)) return;
-                const region_clipped = region.replace(`${provider}/`, "");
-                const bytes = parseInt(row[1], 10);
-                const requests = parseInt(row[2] || "0", 10);
-                const downloads = parseInt(row[3] || "0", 10);
-                const views = parseInt(row[4] || "0", 10);
-                subregion_data.push({ name: region_clipped, bytes, requests, downloads, views });
-            });
+    return load_usage_by_region(by_region_summary_tsv_url)
+        .then((rows) => {
+            const subregion_data = rows
+                .filter(({ key }) => key.startsWith(`${provider}/`))
+                .map(({ key, ...usage }) => ({ name: key.replace(`${provider}/`, ""), ...usage }));
 
             subregion_data.sort((a, b) => b.bytes - a.bytes);
 
@@ -2337,8 +2293,7 @@ function load_cloud_histograms(dandiset_id: string): Promise<void> {
 // and its outcome shared by everything that reads a region key.
 let REGION_INFO_PROMISE: Promise<void> | null = null;
 function load_region_info(): Promise<void> {
-    REGION_INFO_PROMISE ??= fetch("region_info.json")
-        .then(r => { if (!r.ok) throw new Error("Failed to fetch region info"); return r.json(); })
+    REGION_INFO_PROMISE ??= fetch_json("region_info.json", () => "Failed to fetch region info")
         .then(data => { REGION_INFO = data as RegionInfo; })
         .catch(error => { console.error("Error loading region info:", error); });
     return REGION_INFO_PROMISE;
@@ -2354,8 +2309,7 @@ function load_choropleth_data(): Promise<void[]> {
     const promises: Promise<void>[] = [load_region_info()];
     if (!GEOJSON_DATA) {
         promises.push(
-            fetch("gadm_admin1_simplified.topojson")
-                .then(r => { if (!r.ok) throw new Error("Failed to fetch TopoJSON"); return r.json(); })
+            fetch_json("gadm_admin1_simplified.topojson", () => "Failed to fetch TopoJSON")
                 .then((topoData: any) => {
                     const objectName = Object.keys(topoData.objects)[0];
                     GEOJSON_DATA = topojsonFeature(topoData, topoData.objects[objectName]) as unknown as { features: any[] };
@@ -2364,8 +2318,7 @@ function load_choropleth_data(): Promise<void[]> {
     }
     if (!NAME_ALIASES) {
         promises.push(
-            fetch("name_aliases.json")
-                .then(r => { if (!r.ok) throw new Error("Failed to fetch name aliases"); return r.json(); })
+            fetch_json("name_aliases.json", () => "Failed to fetch name aliases")
                 .then(data => { NAME_ALIASES = data; })
         );
     }
@@ -2459,21 +2412,10 @@ function match_region_to_feature(region: string, lookup: Record<string, number>,
 
 // Function to populate top regions table from TSV data
 function load_top_regions_table(by_region_summary_tsv_url: string): Promise<void> {
-    return fetch(by_region_summary_tsv_url)
-        .then((response) => {
-            if (!response.ok) throw new Error("Failed to fetch TSV");
-            return response.text();
-        })
-        .then((text) => {
-            const rows = text.split("\n").filter((row) => row.trim() !== "");
-            if (rows.length < 2) {
-                const el = document.getElementById("top_regions_table");
-                if (el) el.innerHTML = "";
-                return;
-            }
-
-            const data = rows.slice(1).map((row) => row.split("\t"));
-
+    // The labels come from the region table, so both are waited on; the rows are
+    // asked for right away, while the map's request for them is still under way.
+    return Promise.all([load_usage_by_region(by_region_summary_tsv_url), load_region_info()])
+        .then(([rows]) => {
             // Filter out cloud regions, sort by bytes descending.  The region
             // is shown by name rather than by the ISO codes it arrives as, and
             // rows that resolve to the same place are summed: while the archive
@@ -2482,15 +2424,15 @@ function load_top_regions_table(by_region_summary_tsv_url: string): Promise<void
             // the choropleth already counts the two as one region.
             type RegionTotals = { region: string; bytes: number; requests: number; downloads: number; views: number };
             const totals_by_region = new Map<string, RegionTotals>();
-            data.forEach((row) => {
-                const parsed = parse_region(row[0]);
+            rows.forEach((row) => {
+                const parsed = parse_region(row.key);
                 if (parsed.kind === "cloud") return;
                 const totals = totals_by_region.get(parsed.label) ??
                     { region: parsed.label, bytes: 0, requests: 0, downloads: 0, views: 0 };
-                totals.bytes += parseInt(row[1], 10) || 0;
-                totals.requests += parseInt(row[2] || "0", 10) || 0;
-                totals.downloads += parseInt(row[3] || "0", 10) || 0;
-                totals.views += parseInt(row[4] || "0", 10) || 0;
+                totals.bytes += row.bytes || 0;
+                totals.requests += row.requests || 0;
+                totals.downloads += row.downloads || 0;
+                totals.views += row.views || 0;
                 totals_by_region.set(parsed.label, totals);
             });
             const regions = Array.from(totals_by_region.values());
@@ -2522,10 +2464,7 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
     const section_el = (mapEl && mapEl.closest('.view-section')) as HTMLElement | null;
     if (section_el) section_el.style.minHeight = "";
 
-    // Every view here labels regions from the region table, so all of them wait
-    // on it rather than each racing the same request.
-    const topRegionsPromise = load_region_info()
-        .then(() => load_top_regions_table(by_region_summary_tsv_url));
+    const topRegionsPromise = load_top_regions_table(by_region_summary_tsv_url);
 
     // Apply the current view mode each time geo data reloads
     apply_geo_view_mode(GEO_VIEW);
@@ -2543,41 +2482,28 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
     const pointsPromise = Promise.all([
         load_region_info(),
         REGION_COORDINATES_PROMISE,
-        fetch(by_region_summary_tsv_url).then((response) => {
-            if (!response.ok) {
-                throw new Error(`Failed to fetch TSV file: ${response.statusText}`);
-            }
-            return response.text();
-        }),
+        load_usage_by_region(by_region_summary_tsv_url),
     ])
-        .then(([, , text]) => {
+        .then(([, , rows]) => {
             // Every marker on this map is placed by these coordinates, so a map
             // drawn without them is an empty one; say so rather than show it.
             if (Object.keys(REGION_CODES_TO_LATITUDE_LONGITUDE).length === 0) {
                 throw new Error("Region coordinates not loaded");
             }
 
-            const rows = text.split("\n").filter((row) => row.trim() !== "");
-            if (rows.length < 2) {
+            if (rows.length === 0) {
                 throw new Error("TSV file does not contain enough data.");
             }
 
-            const data = rows
-                .slice(1)
-                .map((row) => row.split("\t"))
-                .sort((a, b) => parseInt(a[1], 10) - parseInt(b[1], 10));
+            // Copied, since the rows are shared with the tables
+            const ascending_rows = [...rows].sort((a, b) => a.bytes - b.bytes);
 
             const latitudes: number[] = [];
             const longitudes: number[] = [];
             const bytes_sent: number[] = [];
             const hover_texts: string[] = [];
 
-            data.forEach((row) => {
-                const region = row[0];
-                const bytes = parseInt(row[1], 10);
-                const requests = parseInt(row[2] || "0", 10);
-                const downloads = parseInt(row[3] || "0", 10);
-                const views = parseInt(row[4] || "0", 10);
+            ascending_rows.forEach(({ key: region, bytes, requests, downloads, views }) => {
                 const coordinates = REGION_CODES_TO_LATITUDE_LONGITUDE[region];
                 const human_readable_bytes_sent = format_bytes(bytes);
 
@@ -2607,8 +2533,9 @@ function load_geographic_heatmap(dandiset_id: string): Promise<void> {
                         colorscale: "Viridis",
                         colorbar: {
                             title: "Bytes (log scale)",
-                            tickvals: [3, 6, 9, 12],
-                            ticktext: ["1 KB", "1 MB", "1 GB", "1 TB"],
+                            // Up to 1 TB
+                            tickvals: BYTE_TICKS.slice(0, 4).map(({ exponent }) => exponent),
+                            ticktext: BYTE_TICKS.slice(0, 4).map(({ unit }) => `1 ${unit}`),
                             ticks: "outside",
                             tickfont: colorbar_font(),
                         },
@@ -2741,22 +2668,17 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
     const theme = getTheme();
     return Promise.all([
         load_choropleth_data(),
-        fetch(by_region_summary_tsv_url).then(r => {
-            if (!r.ok) throw new Error(`Failed to fetch TSV file: ${r.statusText}`);
-            return r.text();
-        }),
+        load_usage_by_region(by_region_summary_tsv_url),
     ])
-    .then(([, text]) => {
+    .then(([, rows]) => {
         // load_choropleth_data() either assigns the boundaries or rejects into
         // the catch below, so by here there are always boundaries to paint.
         const features = GEOJSON_DATA!.features;
 
-        const rows = text.split("\n").filter((row) => row.trim() !== "");
-        if (rows.length < 2) {
+        if (rows.length === 0) {
             throw new Error("TSV file does not contain enough data.");
         }
 
-        const data = rows.slice(1).map((row) => row.split("\t"));
         const { lookup, country_lookup } = build_geojson_lookup();
 
         // Accumulate bytes, requests, and downloads per feature
@@ -2764,11 +2686,11 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
         const feature_requests = new Array(features.length).fill(0);
         const feature_downloads = new Array(features.length).fill(0);
         const feature_views = new Array(features.length).fill(0);
-        const add_to_feature = (idx: number, row: string[]) => {
-            feature_bytes[idx] += parseInt(row[1], 10) || 0;
-            feature_requests[idx] += parseInt(row[2] || "0", 10) || 0;
-            feature_downloads[idx] += parseInt(row[3] || "0", 10) || 0;
-            feature_views[idx] += parseInt(row[4] || "0", 10) || 0;
+        const add_to_feature = (idx: number, row: UsageRow) => {
+            feature_bytes[idx] += row.bytes || 0;
+            feature_requests[idx] += row.requests || 0;
+            feature_downloads[idx] += row.downloads || 0;
+            feature_views[idx] += row.views || 0;
         };
 
         if (GEO_RESOLUTION === "countries") {
@@ -2778,9 +2700,9 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
             // would be the obvious way round and is a trap: a merged Russia or
             // United States spans the antimeridian, which the filter below
             // drops, and the largest sources would vanish from the map.
-            const rows_by_country = new Map<string, string[][]>();
-            data.forEach((row) => {
-                const parsed = parse_region(row[0]);
+            const rows_by_country = new Map<string, UsageRow[]>();
+            rows.forEach((row) => {
+                const parsed = parse_region(row.key);
                 // Cloud regions and the placeless keys have no country to paint.
                 if (parsed.kind !== "country" && parsed.kind !== "subdivision") return;
                 const { country_code } = parsed;
@@ -2788,16 +2710,16 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
                 const painted_as = country_code in COUNTRY_REMAPPING
                     ? COUNTRY_REMAPPING[country_code as keyof typeof COUNTRY_REMAPPING][0]
                     : country_code;
-                const rows = rows_by_country.get(painted_as) ?? [];
-                rows.push(row);
-                rows_by_country.set(painted_as, rows);
+                const country_rows = rows_by_country.get(painted_as) ?? [];
+                country_rows.push(row);
+                rows_by_country.set(painted_as, country_rows);
             });
             features.forEach((feature, idx) => {
                 for (const row of rows_by_country.get(feature.properties.iso2) ?? []) add_to_feature(idx, row);
             });
         } else {
-            data.forEach((row) => {
-                const idx = match_region_to_feature(row[0], lookup, country_lookup);
+            rows.forEach((row) => {
+                const idx = match_region_to_feature(row.key, lookup, country_lookup);
                 if (idx >= 0) add_to_feature(idx, row);
             });
         }
@@ -2877,8 +2799,8 @@ function load_geographic_choropleth(plot_element_id: string, by_region_summary_t
 
         // Compute colorbar ticks based on data range
         const colorbar_config = (function() {
-            const allTicks = [3, 6, 9, 12, 15];
-            const allLabels = ["1 KB", "1 MB", "1 GB", "1 TB", "1 PB"];
+            const allTicks = BYTE_TICKS.map(({ exponent }) => exponent);
+            const allLabels = BYTE_TICKS.map(({ unit }) => `1 ${unit}`);
             if (z_values.length === 0) return { title: "Bytes (log scale)", ticks: "outside", tickfont: colorbar_font() };
             const zMin = Math.min(...z_values);
             const zMax = Math.max(...z_values);

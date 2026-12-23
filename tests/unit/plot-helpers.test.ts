@@ -4,6 +4,8 @@ import {
     escape_html,
     make_cumulative,
     fetchWithRetry,
+    fetch_text,
+    fetch_json,
     apply_view_mode,
     apply_geo_view_mode,
     default_choropleth_view,
@@ -86,6 +88,29 @@ describe("make_cumulative", () => {
         const input = [1, 2, 3];
         make_cumulative(input);
         expect(input).toEqual([1, 2, 3]);
+    });
+});
+
+// ── fetch_text and fetch_json ────────────────────────────────────────────────
+
+describe("fetch_text and fetch_json", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("return the body of a successful response", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => new Response('{"a":1}')));
+        expect(await fetch_text("https://example.com/data", () => "unused")).toBe('{"a":1}');
+        expect(await fetch_json("https://example.com/data", () => "unused")).toEqual({ a: 1 });
+    });
+
+    it("reject with the caller's wording, without retrying", async () => {
+        const fetch_mock = vi.fn(async () => new Response("", { status: 503, statusText: "Unavailable" }));
+        vi.stubGlobal("fetch", fetch_mock);
+        const failure = (response: Response) => `${response.status} ${response.statusText}`;
+        await expect(fetch_text("https://example.com/data", failure)).rejects.toThrow("503 Unavailable");
+        await expect(fetch_json("https://example.com/data", failure)).rejects.toThrow("503 Unavailable");
+        expect(fetch_mock).toHaveBeenCalledTimes(2);
     });
 });
 
