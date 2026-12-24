@@ -10,3 +10,10 @@ playwright-report-visual/
 playwright-report-live/
 test-results/
 coverage/
+
+# Installed skill copies and APM's download cache. `apm install --frozen`
+# restores .agents/skills/ and .claude/skills/ from apm.lock.yaml.
+# (`apm_modules/` unanchored: APM adds that exact line itself if it is missing.)
+/.agents/
+/.claude/
+apm_modules/
