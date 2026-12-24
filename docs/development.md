@@ -25,6 +25,10 @@ npm install
 npm run dev
 ```
 
+To work with a coding agent, also run `apm install --frozen` (APM is the
+`apm-cli` package on PyPI). It restores the agent skills described under
+"Skills" in [`CLAUDE.md`](../CLAUDE.md).
+
 ## Tests
 
 ```bash

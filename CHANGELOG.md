@@ -96,6 +96,7 @@
 
 ### 🏠 Internal
 
+- Installed the `setup-chromatic` agent skill from con/skills through APM (`apm install --frozen` restores it), and ignored `.claude/` and `.agents/`, where the copies go. ([#338](https://github.com/dandi/usage-page/pull/338))
 - Updated Plotly to version 4, which draws every plot as before, and kept its new button that uploads a plot's data to Plotly's server out of the toolbars. ([#333](https://github.com/dandi/usage-page/pull/333))
 - Fixed the scheduled checks' alert mail, which had not been sent since May because its sender was not an address, and stopped the weekly check from mailing about the build's routine bundle-size notice. ([#330](https://github.com/dandi/usage-page/pull/330))
 - Shared the CI jobs' set-up steps, the scheduled workflows' mail step and the local Playwright suites' configuration, which had been copied from one to the next. ([#326](https://github.com/dandi/usage-page/pull/326))

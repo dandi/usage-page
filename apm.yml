@@ -1,0 +1,14 @@
+# Agent skills this repository installs from shared collections, each pinned to a released version.
+# "Skills" in CLAUDE.md says how to restore and update them.
+name: usage-page
+version: 1.0.0
+description: Agent skills this page installs from shared collections
+license: MIT
+targets:
+  - agent-skills
+  - claude
+dependencies:
+  apm:
+    - git: con/skills
+      path: skills/setup-chromatic
+      ref: 0.5.0
