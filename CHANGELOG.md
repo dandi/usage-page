@@ -4,6 +4,7 @@
 
 ### 🚀 Enhancement
 
+- Showed the plain arrow over the region map's countries and subdivisions in place of the open hand, which stays everywhere else on the map. ([#339](https://github.com/dandi/usage-page/pull/339))
 - Kept the region map's "Resolution" control in place, grayed out, in the views it does not apply to, where it had disappeared and moved the page. ([#324](https://github.com/dandi/usage-page/pull/324))
 - Opened both maps centered on the United States at every width, where a wide one had opened on the middle of the world; the edges of a whole-world view now meet in Asia. ([#322](https://github.com/dandi/usage-page/pull/322))
 - Added a "Grid Lines" setting that hides the grid of the over-time and per-Dandiset plots; it is on by default. ([#312](https://github.com/dandi/usage-page/pull/312))
