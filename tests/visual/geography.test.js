@@ -155,7 +155,7 @@ test.describe("Geography choropleth", () => {
     // from MapLibre rather than from Plotly's hover events, which a redraw
     // quietly stops delivering.  Switching resolution redraws the plot, so the
     // label is checked on both sides of a switch.
-    test("draws its hover label beside the pointer, before and after a change of resolution", async ({ page }) => {
+    test("draws its hover label beside an arrow cursor, before and after a change of resolution", async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 720 });
         await setupDataMocks(page);
         await page.goto("/");
