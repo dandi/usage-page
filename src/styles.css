@@ -847,6 +847,13 @@ input[type="number"]:focus {
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
+/* The plain arrow while that label is shown, in place of the open hand
+   MapLibre gives its whole map.  Not while the button is held, so that
+   dragging keeps the closed hand wherever it starts. */
+.over-region .maplibregl-canvas-container.maplibregl-interactive:not(:active) {
+    cursor: default;
+}
+
 .separator {
     width: 1px;
     height: 20px;

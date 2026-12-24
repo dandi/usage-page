@@ -2570,7 +2570,10 @@ function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<s
         return label;
     };
 
+    // The plot is marked while the label is shown, for the stylesheet to
+    // change the cursor by.
     const hide = () => {
+        plot_element.classList.remove("over-region");
         const label = plot_element.querySelector<HTMLDivElement>(".map-hover-label");
         if (label) label.style.visibility = "hidden";
     };
@@ -2615,6 +2618,7 @@ function attach_map_hover_label(plot_element_id: string, hover_text_by_id: Map<s
         label.style.left = `${at.left - origin.left}px`;
         label.style.top = `${at.top - origin.top}px`;
         label.style.visibility = "visible";
+        plot_element.classList.add("over-region");
     });
 
     map.on("mouseout", hide);
