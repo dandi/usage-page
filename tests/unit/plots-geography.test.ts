@@ -482,6 +482,8 @@ describe("the map's hover label", () => {
     const hover = (x: number, y: number) =>
         fake_map().fire("mousemove", { point: [x, y], originalEvent: { clientX: x, clientY: y } });
     const label = () => by_id("geography_heatmap").querySelector(".map-hover-label") as HTMLDivElement | null;
+    /** Whether the plot is marked as having the pointer over a region, which is what the cursor follows. */
+    const over_region = () => by_id("geography_heatmap").classList.contains("over-region");
 
     it("is drawn by the page beside the pointer, from the region under it", async () => {
         await load_page();
@@ -511,26 +513,32 @@ describe("the map's hover label", () => {
         expect(label()!.textContent).toMatch(/^United Kingdom/);
     });
 
-    it("hides when the pointer leaves the regions, or the map", async () => {
+    it("hides when the pointer leaves the regions, or the map, and gives the map its own cursor back", async () => {
         await load_page();
         const map = fake_map();
+        expect(over_region()).toBe(false);
         map.queryRenderedFeatures.mockReturnValue([{ id: 1 }]);
         hover(10, 10);
         expect(label()!.style.visibility).toBe("visible");
+        expect(over_region()).toBe(true);
 
         map.queryRenderedFeatures.mockReturnValue([]);
         hover(20, 20);
         expect(label()!.style.visibility).toBe("hidden");
+        expect(over_region()).toBe(false);
 
         map.queryRenderedFeatures.mockReturnValue([{ id: 999 }]);
         hover(30, 30);
         expect(label()!.style.visibility).toBe("hidden");
+        expect(over_region()).toBe(false);
 
         map.queryRenderedFeatures.mockReturnValue([{ id: 1 }]);
         hover(40, 40);
         expect(label()!.style.visibility).toBe("visible");
+        expect(over_region()).toBe(true);
         map.fire("mouseout");
         expect(label()!.style.visibility).toBe("hidden");
+        expect(over_region()).toBe(false);
     });
 
     it("does not ask the map about regions before it has drawn any", async () => {
@@ -540,6 +548,7 @@ describe("the map's hover label", () => {
         hover(10, 10);
         expect(map.queryRenderedFeatures).not.toHaveBeenCalled();
         expect(label()).toBeNull();
+        expect(over_region()).toBe(false);
     });
 
     it("is placed inside the map's own canvas rather than the plot around it", async () => {

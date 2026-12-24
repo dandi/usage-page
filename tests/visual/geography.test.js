@@ -155,7 +155,7 @@ test.describe("Geography choropleth", () => {
     // from MapLibre rather than from Plotly's hover events, which a redraw
     // quietly stops delivering.  Switching resolution redraws the plot, so the
     // label is checked on both sides of a switch.
-    test("draws its hover label beside the pointer, before and after a change of resolution", async ({ page }) => {
+    test("draws its hover label beside an arrow cursor, before and after a change of resolution", async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 720 });
         await setupDataMocks(page);
         await page.goto("/");
@@ -165,9 +165,14 @@ test.describe("Geography choropleth", () => {
         // the viewport.
         await page.locator("#geography_heatmap").scrollIntoViewIfNeeded();
         await waitForMapToSettle(page);
+        /** The cursor shown at a point of the viewport. */
+        const cursor_at = ({ x, y }) =>
+            page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]);
+
         /**
-         * Hovers a painted region and returns where the pointer was and where
-         * the label went.
+         * Hovers a painted region and returns where the pointer was, where the
+         * label went, and the cursor away from the regions, there, and there
+         * with the button held.
          *
          * Which pixel to point at is asked of the map rather than worked out
          * from longitude and latitude, and asked again after the switch: the
@@ -214,10 +219,17 @@ test.describe("Geography choropleth", () => {
             // pass for one placed by this one.
             await page.mouse.move(map.x + 2, map.y + 2);
             await page.waitForTimeout(100);
+            const cursor_away = await cursor_at({ x: map.x + 2, y: map.y + 2 });
             await page.mouse.move(pointer.x, pointer.y);
             const label = page.locator("#geography_heatmap .map-hover-label");
             await expect(label).toBeVisible();
-            return { map, pointer, box: await label.boundingBox() };
+            const box = await label.boundingBox();
+
+            const cursor = await cursor_at(pointer);
+            await page.mouse.down();
+            const cursor_held = await cursor_at(pointer);
+            await page.mouse.up();
+            return { map, pointer, box, cursor_away, cursor, cursor_held };
         };
 
         /** How many regions the choropleth is currently drawn from. */
@@ -236,7 +248,7 @@ test.describe("Geography choropleth", () => {
         await waitForMapToSettle(page);
         const after = await hover_a_painted_region();
 
-        for (const [when, { map, pointer, box }] of [
+        for (const [when, { map, pointer, box, cursor_away, cursor, cursor_held }] of [
             ["before", before],
             ["after", after],
         ]) {
@@ -244,6 +256,9 @@ test.describe("Geography choropleth", () => {
             expect(gap, `Distance from the pointer to the hover label, ${when} the switch`).toBeLessThan(40);
             expect(box.x, `Hover label inside the map, ${when} the switch`).toBeGreaterThanOrEqual(map.x - 1);
             expect(box.x + box.width).toBeLessThanOrEqual(map.x + map.width + 1);
+            expect(cursor_away, `Cursor away from the regions, ${when} the switch`).toBe("grab");
+            expect(cursor, `Cursor over the region, ${when} the switch`).toBe("default");
+            expect(cursor_held, `Cursor over the region with the button held, ${when} the switch`).toBe("grabbing");
         }
     });
 });
