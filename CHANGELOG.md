@@ -96,6 +96,7 @@
 
 ### 🏠 Internal
 
+- Made `npm run test:coverage`, and CI with it, fail when the unit tests cover less than 97% of branches or 99% of statements, functions or lines, and held Codecov's comment until both the unit and the integration report are in. ([#337](https://github.com/dandi/usage-page/pull/337))
 - Updated Plotly to version 4, which draws every plot as before, and kept its new button that uploads a plot's data to Plotly's server out of the toolbars. ([#333](https://github.com/dandi/usage-page/pull/333))
 - Fixed the scheduled checks' alert mail, which had not been sent since May because its sender was not an address, and stopped the weekly check from mailing about the build's routine bundle-size notice. ([#330](https://github.com/dandi/usage-page/pull/330))
 - Shared the CI jobs' set-up steps, the scheduled workflows' mail step and the local Playwright suites' configuration, which had been copied from one to the next. ([#326](https://github.com/dandi/usage-page/pull/326))
@@ -140,6 +141,7 @@
 
 ### 📝 Documentation
 
+- Replaced the Chromatic, Storybook and Playwright logos in `README.md` with the status of the two Chromatic workflows, and grouped the badges into project and workflow rows. ([#337](https://github.com/dandi/usage-page/pull/337))
 - Moved the configuration and development instructions from `README.md` to `docs/development.md`. ([#314](https://github.com/dandi/usage-page/pull/314))
 - Added a code quality review of the repository under `docs/code-reviews/`: a dated report of findings to work through, which changes no code. ([#313](https://github.com/dandi/usage-page/pull/313))
 - Added Chromatic, Storybook, and Playwright badges to `README.md` and grouped all badges by theme (CI/quality, testing tools, code style). ([#169](https://github.com/dandi/usage-page/pull/169))

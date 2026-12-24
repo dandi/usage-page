@@ -21,7 +21,11 @@ jobs:
             - name: Run unit tests with coverage
               run: npm run test:coverage
 
+            # When coverage is below the floor, the step above fails but has
+            # written its report, which Codecov still needs. When a test fails,
+            # there is no report to upload.
             - name: Upload coverage to Codecov
+              if: (success() || failure()) && hashFiles('coverage/lcov.info') != ''
               uses: codecov/codecov-action@v7
               with:
                   token: ${{ secrets.CODECOV_TOKEN }}

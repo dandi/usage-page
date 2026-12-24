@@ -41,3 +41,6 @@ stands in for Plotly and for the network, and drives the page through its
 controls. Coverage from both the unit and the integration tests is reported
 to Codecov; to see what the integration tests exercise in the browser, run
 `npm run test:e2e:coverage` and then `npm run coverage:integration`.
+
+`npm run test:coverage`, which is what CI runs, also fails when the unit tests'
+coverage falls below the floor set in `configs/vitest.config.js`.
