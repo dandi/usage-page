@@ -38,7 +38,7 @@
   "devDependencies": {
     "@chromatic-com/playwright": "^1.1.2",
     "@playwright/test": "^1.66.1",
-    "@storybook/html-vite": "^11.0.7",
+    "@storybook/html-vite": "^11.1.2",
     "@types/node": "^26.6.12",
     "@types/topojson-client": "^3.1.5",
     "@vitest/coverage-v8": "^5.1.2",
